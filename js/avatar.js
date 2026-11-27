@@ -2189,7 +2189,7 @@ function render(time, dt) {
   F.browShow = clamp(F.browShow + ex.browShow, 0, 1);
   F.eyeTilt = clamp(F.eyeTilt + ex.eyeTilt, -1, 1); F.eyeJito = clamp(F.eyeJito + ex.eyeJito, 0, 1); F.eyeShut = clamp(F.eyeShut + ex.eyeShut, 0, 1);
   F.irisSize = clamp(F.irisSize + ex.irisSize, -1, 1); F.cheek = clamp(F.cheek + ex.cheek, 0, 1); F.browForm = clamp(F.browForm + ex.browForm, -1.2, 1.2);
-  F.mouthOpen = clamp(F.mouthOpen + ex.mouthOpen * (micOn ? 0.3 : 1), 0, 1);
+  F.mouthOpen = clamp(F.mouthOpen + ex.mouthOpen * (lipOn ? 0.3 : 1), 0, 1);
   F.mouthFormBase = F.mouthForm;   // 表情を足す前の口の形（口の幅・大きさ・位置は、こちらで決める）
   F.mouthForm = clamp(F.mouthForm + ex.mouthForm, -1.2, 1.2);   // 表情の切り替わりで、少しだけ行きすぎる
   F.mouthWidth = F.mouthWidth * ex.mouthWidth;
@@ -2419,20 +2419,21 @@ function trackCamera(time) {
   target.gazeY = clamp((((b.eyeLookDownLeft || 0) + (b.eyeLookDownRight || 0)) - ((b.eyeLookUpLeft || 0) + (b.eyeLookUpRight || 0))) * 0.7, -1, 1);
   target.browY = clamp((b.browInnerUp || 0) * 1.4 - ((b.browDownLeft || 0) + (b.browDownRight || 0)) * 0.8, -1, 1);
   target.browAngle = clamp(((b.browDownLeft || 0) + (b.browDownRight || 0)) * 0.9 - (b.browInnerUp || 0) * 0.8, -1, 1);
-  if (!micOn) target.mouthOpen = clamp((b.jawOpen || 0) * 1.6, 0, 1);
+  if (!lipOn) target.mouthOpen = clamp((b.jawOpen || 0) * 1.6, 0, 1);
   target.mouthForm = clamp(smile * 1.3 - ((b.mouthFrownLeft || 0) + (b.mouthFrownRight || 0)) * 0.7, -1, 1);
   target.mouthWidth = clamp(1 - (b.mouthPucker || 0) * 0.6 + smile * 0.15, 0.4, 1.3);
 }
 
-// マイクの音量で口を開ける
-let micOn = false, analyser = null, micBuf = null;
-// ---- 口パク（マイクの音 → 母音 → 口の形）------------------------------------
-// js/lipsync.js が、マイクの音から「あ・い・う・え・お」の重みと声の大きさを出す。
+let lipOn = false;
+// ---- 口パク（音声 → 母音 → 口の形）------------------------------------
+// js/lipsync.js が、音声から「あ・い・う・え・お」の重みと声の大きさを出す。
 // ここでは、それを口の形（開き・幅・すぼめ・歯）に直す。口角の上がり下がり（mouthForm）は表情の側が持つので、
 // 同じ「あ」でも、笑顔なら弓なりに、怒りなら山形になる
 const LS = await import('./lipsync.js?v=' + JS_V);
 const lipSet = LS.loadSettings();
-let lip = null;
+let lip = null, lipRequest = 0;
+const audioPlay = $('#audioPlay');
+let audioUrl = q.get('wav') || q.get('audio'), audioObjectUrl = null;
 //                 開き  幅    すぼめ 歯
 // 母音ごとの口の形。初期値は model.json の mouthShapes（キャラの設定）。操作パネルの「母音の口の大きさ」で変えられ、ブラウザに保存する
 const SHAPE_KEYS = [
@@ -2495,21 +2496,53 @@ function applyVowels(w, vol, voiced, loud) {
 function restMouth() { kmVow.vol = 0; target.mouthOpen = 0; for (const k of SHAPE_KEYS) if (k.key !== 'open') target[k.to] = P_OF[k.to].def; }
 let shapeEdit = q.get('vowel') || '';      // 形を調整中の母音（その形のまま止める）。URL の vowel=a などでも指定できる
 async function startMic() {
+  if (lip) stopLip();
+  const request = ++lipRequest;
   try {
-    lip = await LS.startLipSync(lipSet);
-    micOn = true;
+    const session = await LS.startLipSync(lipSet);
+    if (request !== lipRequest) { session.stop(); return; }
+    lip = session;
+    lipOn = true;
   } catch (err) {
+    if (request !== lipRequest) return;
     status('マイクを開始できませんでした: ' + err.message);
     $('#mic').checked = false;
   }
 }
-function stopMic() {
-  micOn = false;
+function stopLip() {
+  lipRequest++;
+  audioPlay.textContent = '再生';
+  lipOn = false;
   if (lip) { lip.stop(); lip = null; }
   restMouth();
   lipNow.vol = 0; lipNow.top = '';
 }
-function trackMic() {
+async function playAudio() {
+  stopLip();
+  $('#mic').checked = false;
+  const request = lipRequest;
+  try {
+    const audio = new Audio();
+    const url = new URL(audioUrl, location.href);
+    if (url.origin !== location.origin) audio.crossOrigin = 'anonymous';
+    audio.src = url.href;
+    lip = LS.startLipSyncFromAudioElement(audio, lipSet);
+    lipOn = true;
+    audioPlay.textContent = '停止';
+    audio.addEventListener('ended', () => { if (request === lipRequest) stopLip(); });
+    audio.addEventListener('error', () => {
+      if (request !== lipRequest) return;
+      stopLip();
+      status('音声ファイルを読み込めませんでした。');
+    });
+    await audio.play();
+  } catch (err) {
+    if (request !== lipRequest) return;
+    stopLip();
+    status('音声を再生できませんでした: ' + err.message);
+  }
+}
+function trackLip() {
   const r = lip.read();
   applyVowels(r.w, r.vol, r.voiced);
 }
@@ -2624,7 +2657,7 @@ function actReset(ts) {
 function actStop() {   // デモをやめたとき、デモが動かしていた値を元へ戻す
   act.on = false; act.t0 = null; act.eyeR = act.eyeL = 1; body.act = 0;
   for (const k of ['mouthForm', 'browY', 'browAngle']) target[k] = P_OF[k].def;
-  if (!micOn) restMouth();
+  if (!lipOn) restMouth();
 }
 function actFire(c) {
   const tc = c.t;
@@ -2666,7 +2699,7 @@ function runDemo(time) {
   yaw += 1.5 * wob(t, 1) + 1.2 * wob(t * 0.23, 5); pitch += 2.4 * wob(t, 2.7) + 1.6 * wob(t * 0.2, 9); roll += 1.3 * wob(t * 0.8, 4.1) + 0.8 * wob(t * 0.17, 7);
   // --- せりふ: 口と、声に合わせた頭の動き
   let envT = 0, brow = 0;
-  if (!micOn && !shapeEdit) {   // 母音の形を調整中（母音を選んでいる間）は、せりふの口で上書きしない（前は、選んだ母音がすぐ消え、スライダーが効かなかった）
+  if (!lipOn && !shapeEdit) {   // 母音の形を調整中（母音を選んでいる間）は、せりふの口で上書きしない（前は、選んだ母音がすぐ消え、スライダーが効かなかった）
     const L = act.line, lt = t - act.lineT0, m = L && L.T.find((x) => lt >= x.t0 && lt < x.t1);
     if (m) {
       for (const v of LS.VOWELS) oneHot[v] = v === m.v ? 1 : 0;
@@ -2705,7 +2738,7 @@ function updateTargets(time) {
     return;
   }
   if (shapeEdit) { for (const v of LS.VOWELS) oneHot[v] = v === shapeEdit ? 1 : 0; applyVowels(oneHot, 1, 1, 1); }
-  else if (micOn && lip) trackMic();
+  else if (lipOn && lip) trackLip();
   else if (talkDemo >= 0) trackTalkDemo(time);
   else if (lipDemo >= 0) trackLipDemo(time);
   if (mode === 'manual') return;
@@ -3023,7 +3056,7 @@ if (model.mouthVector && model.mouthVector.style === 2) {
   const groups = {}, btns = {};
   const pick = (v) => {
     shapeEdit = shapeEdit === v ? '' : v;
-    if (!shapeEdit && !micOn) restMouth();
+    if (!shapeEdit && !lipOn) restMouth();
     for (const k of LS.VOWELS) { const on = k === shapeEdit; btns[k].classList.toggle('on', on); groups[k].el.style.display = on ? '' : 'none'; if (groups[k].ael) groups[k].ael.style.display = on ? '' : 'none'; }
   };
   for (const v of LS.VOWELS) {
@@ -3067,15 +3100,16 @@ if (model.mouthVector && model.mouthVector.style === 2) {
     if (busy) return;
     busy = true; btn.classList.add('on');
     try {
-      if (!lip) { $('#mic').checked = true; await startMic(); }
-      if (!lip) { info.textContent = 'マイクを使えませんでした。ブラウザの、マイクの許可を確かめてください。'; return; }
+      if (!lip || !$('#mic').checked) { $('#mic').checked = true; await startMic(); }
+      if (!lip || !$('#mic').checked) { info.textContent = 'マイクを使えませんでした。ブラウザの、マイクの許可を確かめてください。'; return; }
+      const session = lip;
       for (let i = 0; i < list.length; i++) {
         const v = list[i], cnt = list.length > 1 ? '（' + (i + 1) + ' / ' + list.length + '）' : '';
         let r = null;
-        for (let k = 0; k < 2 && !r && lip; k++) {
+        for (let k = 0; k < 2 && !r && lip === session; k++) {
           info.textContent = (k ? '聞き取れませんでした。もう一度、' : '') + '「' + JA[v] + 'ー」と、のばして言ってください…' + cnt;
           await wait(700);
-          if (lip) r = await lip.calibrate(v, 1300);
+          if (lip === session) r = await session.calibrate(v, 1300);
         }
         if (!r) { info.textContent = '「' + JA[v] + '」が聞き取れませんでした。静かな所で、もう一度押してください。'; return; }
       }
@@ -3103,7 +3137,7 @@ if (model.mouthVector && model.mouthVector.style === 2) {
   const talk = document.createElement('button'); talk.id = 'talkdemo'; talk.textContent = '口パクデモ';
   talk.title = 'せりふの母音どおりに口を動かします（音は出ません）。もう一度押すと止まります';
   const showTalk = () => talk.classList.toggle('on', talkDemo >= 0);
-  talk.addEventListener('click', () => { if (talkDemo >= 0) { talkDemo = -1; if (!micOn) restMouth(); } else talkDemo = performance.now() / 1000; showTalk(); });
+  talk.addEventListener('click', () => { if (talkDemo >= 0) { talkDemo = -1; if (!lipOn) restMouth(); } else talkDemo = performance.now() / 1000; showTalk(); });
   demos.appendChild(talk); showTalk();
   const demo = document.createElement('button'); demo.id = 'aiueo'; demo.textContent = 'あいうえお と言わせる';
   demo.title = '「あ・い・う・え・お」を順に 2 回言わせます（音は出ません）';
@@ -3196,14 +3230,27 @@ fetch('models/index.json').then((r) => (r.ok ? r.json() : null)).then((j) => {
 }).catch(() => { /* 一覧が無ければ、名前の表示だけ */ });
 // 「マウス」を押したら、表情も通常に戻す（いつでも、最初の状態へ戻れるように）
 for (const b of document.querySelectorAll('#modes button')) b.addEventListener('click', () => { if (b.dataset.mode === 'mouse') setExpr('通常'); setMode(b.dataset.mode); });
-$('#mic').addEventListener('change', (e) => { if (e.target.checked) startMic(); else stopMic(); });
-{ // マイクの音の大きさと、いま聞こえている母音（ふだんの画面）
+$('#mic').addEventListener('change', (e) => { if (e.target.checked) startMic(); else stopLip(); });
+audioPlay.disabled = !audioUrl;
+audioPlay.addEventListener('click', () => {
+  if (lip && !$('#mic').checked) stopLip();
+  else playAudio();
+});
+$('#audioFile').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  if (lip && !$('#mic').checked) stopLip();
+  if (audioObjectUrl) URL.revokeObjectURL(audioObjectUrl);
+  audioUrl = audioObjectUrl = URL.createObjectURL(file);
+  audioPlay.disabled = false;
+});
+{ // 音の大きさと、いま聞こえている母音（ふだんの画面）
   const bar = $('#micmeter i'), vw = $('#micvowel'), JA = { a: 'あ', i: 'い', u: 'う', e: 'え', o: 'お' };
   let last = '';
   setInterval(() => {
-    const w = micOn ? Math.round(100 * clamp(Math.sqrt(lipNow.vol) * 1.8, 0, 1)) + '%' : '0';
+    const w = lipOn ? Math.round(100 * clamp(Math.sqrt(lipNow.vol) * 1.8, 0, 1)) + '%' : '0';
     if (w !== last) { bar.style.width = w; last = w; }
-    const t = micOn ? (JA[lipNow.top] || '') : '';
+    const t = lipOn ? (JA[lipNow.top] || '') : '';
     if (vw.textContent !== t) vw.textContent = t;
   }, 80);
 }

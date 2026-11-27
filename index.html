@@ -135,7 +135,11 @@
   <h2>声と口</h2>
   <div class="row">
     <label class="chk"><input type="checkbox" id="mic"> マイクで口パク</label>
-    <div id="micmeter" title="マイクの音の大きさ"><i></i></div><span id="micvowel"></span>
+    <div id="micmeter" title="音の大きさ"><i></i></div><span id="micvowel"></span>
+  </div>
+  <div class="row">
+    <label>音声ファイル <input type="file" id="audioFile" accept="audio/*" style="max-width:100%"></label>
+    <button id="audioPlay" disabled>再生</button>
   </div>
   <div class="row" id="demos" style="margin-top:6px"></div>
 

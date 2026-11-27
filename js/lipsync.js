@@ -1,4 +1,4 @@
-// マイクの音から、いま出ている母音（あ・い・う・え・お）と声の大きさを推定する。外部の部品は使わない。
+// 音声から、いま出ている母音（あ・い・う・え・お）と声の大きさを推定する。外部の部品は使わない。
 //
 //   しくみ: 声を 11kHz ほどへ落とし、線形予測（LPC）で声道の響き（フォルマント F1・F2）を求め、
 //           母音ごとの F1・F2 の中心との近さから、5 つの母音の重み（合計 1）を出す。
@@ -66,9 +66,33 @@ export function pickF2(pk, f1) {
 export async function startLipSync(settings = loadSettings()) {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: false } });
   const ac = new AudioContext();
+  return createLipSync(ac, ac.createMediaStreamSource(stream), settings, () => {
+    for (const t of stream.getTracks()) t.stop();
+    ac.close();
+  });
+}
+
+// 再生を始めるたびに、新しい audio 要素を渡す。
+export function startLipSyncFromAudioElement(audio, settings = loadSettings()) {
+  const ac = new AudioContext();
+  try {
+    const source = ac.createMediaElementSource(audio);
+    source.connect(ac.destination);
+    return createLipSync(ac, source, settings, () => {
+      audio.pause();
+      source.disconnect();
+      ac.close();
+    });
+  } catch (err) {
+    ac.close();
+    throw err;
+  }
+}
+
+function createLipSync(ac, source, settings, stop) {
   const an = ac.createAnalyser();
   an.fftSize = 2048; an.smoothingTimeConstant = 0;
-  ac.createMediaStreamSource(stream).connect(an);
+  source.connect(an);
   const buf = new Float32Array(an.fftSize);
   const dec = Math.max(1, Math.round(ac.sampleRate / 11025)), fs = ac.sampleRate / dec;
   const n = Math.floor(buf.length / dec), x = new Float64Array(n);
@@ -141,5 +165,5 @@ export async function startLipSync(settings = loadSettings()) {
       }, ms);
     });
   }
-  return { read, calibrate, settings, stop: () => { for (const t of stream.getTracks()) t.stop(); ac.close(); } };
+  return { read, calibrate, settings, stop };
 }

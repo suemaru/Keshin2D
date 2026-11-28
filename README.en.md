@@ -92,6 +92,7 @@ The panel on the left has three levels. For everyday use you only need the top o
 | 動かし方 (drive mode) | マウス = follow the mouse, カメラ = follow your face with a webcam, おまかせ = repeat a scripted act of about 14 seconds. Pressing マウス also resets the expression |
 | マイクで口パク (mic lip sync) | Moves the mouth with your voice; the shape follows the vowel. The bar on the right shows the volume |
 | 音声ファイル (audio file) | Choose a file such as a WAV and click 再生 (Play). The audio plays aloud and the mouth follows the voice. For audio on the same server, specify `?wav=narration.wav` (or `?audio=narration.wav`) and click Play |
+| Video export | `node tools/render_talk.mjs <model> <script.json> <output folder>` renders the character talking along audio files, frame by frame, as transparent PNGs (headless; see the comment at the top of the file for the script format) |
 | 口パクデモ (lip sync demo) | Shows a talking mouth without sound |
 | 表情 (expressions) | 22 including neutral. The 8 most used are on top and on the number keys 1–8; the rest are under ほかの表情 |
 | 背景 (background) | Light, dark, white, green (chroma key) or transparent |

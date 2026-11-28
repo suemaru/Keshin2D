@@ -433,7 +433,17 @@ def main():
         json.dump({'src': [src[0].tolist(), src[1].tolist()], 'dst': [dst[0].tolist(), dst[1].tolist()]}, open(os.path.join(out, '_tone.json'), 'w'))
 
     man = {}
-    f = ImageFont.truetype('arialbd.ttf', 18)
+    f = None
+    # 房の番号を書く字。Windows の Arial Bold が無い PC（macOS・Linux）では、その OS の太字、無ければ Pillow の内蔵の字
+    for fp in ('arialbd.ttf', '/System/Library/Fonts/Supplemental/Arial Bold.ttf', '/Library/Fonts/Arial Bold.ttf',
+               '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 'DejaVuSans-Bold.ttf'):
+        try:
+            f = ImageFont.truetype(fp, 18)
+            break
+        except OSError:
+            pass
+    if f is None:
+        f = ImageFont.load_default()
     for part, items in allimg.items():
         R = result[part]; box = R['box']
         bw, bh = box[2] - box[0], box[3] - box[1]

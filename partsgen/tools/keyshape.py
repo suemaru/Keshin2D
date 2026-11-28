@@ -74,6 +74,7 @@ from PIL import Image
 sys.stdout.reconfigure(encoding="utf-8"); sys.stderr.reconfigure(encoding="utf-8")
 CW, CH = 768, 512          # コマをそろえる大きさ（見本の範囲を、この大きさに置く）
 LASH_FILL = 0              # まつげの帯に囲まれた穴を、帯に入れる面積の上限（--lash-fill。0 なら前と同じ）
+MOUTH_JOIN = 0        # --mouth-join <画素>: 口の線が、切れた何本かで描かれているとき、近くの塊を足す（0 = 足さない = 前と同じ）
 DARK_STATIC = None         # 黒い輪郭線・耳の線（--dark-static。見本から作る。None なら前と同じ）
 WHITE_SHADE = False        # 白目の上の、赤みのある灰色の影も、白目に入れる（--white-shade。False なら前と同じ）
 WHITE_WARM = 16            # 白目と見なす、色味の幅（R と、G・B の小さい方の差が、これ未満。--white-warm。16 なら前と同じ）
@@ -668,10 +669,29 @@ def do_mouth(work, sheet, grid, names, refjson, nohair):
         n, lab, st, cen = cv2.connectedComponentsWithStats(m.astype(np.uint8), connectivity=8)
         big = 1 + int(np.argmax(st[1:, 4]))
         m = lab == big
+        if MOUTH_JOIN:
+            # 閉じた口を、まん中で切れた 2 本の線で描く絵柄（--mouth-join）: いちばん大きい塊の横に、この画素数より近くにあって、
+            # 高さの重なる塊を、同じ口の線として足す（付けないと、片方の線だけがキーになり、口が、横へ寄った斜めの線になる）
+            bx0, by0, bx1, by1 = st[big, 0], st[big, 1], st[big, 0] + st[big, 2], st[big, 1] + st[big, 3]
+            used = {big}; grew = True
+            while grew:
+                grew = False
+                for k in range(1, n):
+                    if k in used or st[k, 4] < 30:
+                        continue
+                    kx0, ky0, kx1, ky1 = st[k, 0], st[k, 1], st[k, 0] + st[k, 2], st[k, 1] + st[k, 3]
+                    if max(kx0 - bx1, bx0 - kx1) <= MOUTH_JOIN and ky0 <= by1 + MOUTH_JOIN and ky1 >= by0 - MOUTH_JOIN:
+                        used.add(k); m = m | (lab == k); grew = True
+                        bx0, by0, bx1, by1 = min(bx0, kx0), min(by0, ky0), max(bx1, kx1), max(by1, ky1)
         xsm = np.where(m.any(0))[0]
         xa, xb = int(xsm.min()), int(xsm.max())
-        U = np.array([np.where(m[:, x])[0].min() for x in range(xa, xb + 1)], np.float32)
-        Lo = np.array([np.where(m[:, x])[0].max() + 1 for x in range(xa, xb + 1)], np.float32)
+        cols_ = [np.where(m[:, x])[0] for x in range(xa, xb + 1)]
+        has_ = np.array([len(v) > 0 for v in cols_])
+        U = np.array([v.min() if len(v) else 0 for v in cols_], np.float32)
+        Lo = np.array([v.max() + 1 if len(v) else 0 for v in cols_], np.float32)
+        if not has_.all():                              # 線の切れ目の列は、左右の線から、まっすぐつなぐ
+            xi_ = np.arange(len(cols_))
+            U = np.interp(xi_, xi_[has_], U[has_]).astype(np.float32); Lo = np.interp(xi_, xi_[has_], Lo[has_]).astype(np.float32)
         U, Lo = smooth1(med1(U, 3), 1.2), smooth1(med1(Lo, 3), 1.2)
         uu = np.linspace(0, len(U) - 1, NM)
         Us, Ls = np.interp(uu, np.arange(len(U)), U), np.interp(uu, np.arange(len(Lo)), Lo)
@@ -697,6 +717,8 @@ def do_mouth(work, sheet, grid, names, refjson, nohair):
 
 
 if __name__ == "__main__":
+    if "--mouth-join" in sys.argv:
+        i_ = sys.argv.index("--mouth-join"); MOUTH_JOIN = int(sys.argv[i_ + 1]); del sys.argv[i_:i_ + 2]
     if "--lash-fill" in sys.argv:
         i_ = sys.argv.index("--lash-fill"); LASH_FILL = int(sys.argv[i_ + 1]); del sys.argv[i_:i_ + 2]
     if "--dark-static" in sys.argv:

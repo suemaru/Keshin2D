@@ -93,12 +93,27 @@ function createLipSync(ac, source, settings, stop) {
   const an = ac.createAnalyser();
   an.fftSize = 2048; an.smoothingTimeConstant = 0;
   source.connect(an);
-  const buf = new Float32Array(an.fftSize);
-  const dec = Math.max(1, Math.round(ac.sampleRate / 11025)), fs = ac.sampleRate / dec;
+  return lipCore(ac.sampleRate, (buf) => an.getFloatTimeDomainData(buf), () => performance.now(), settings, stop);
+}
+
+// 音声の波形（Float32Array）から、時刻を指定して読む（動画の書き出し用。実際の時間で再生しない）。
+// 解析は、マイク・音声ファイルの再生と同じ（lipCore）。readAt(秒) を、コマの順に、前から呼ぶ（値は、前のコマからの経過時間でならす）
+export function createLipSyncFromSamples(samples, sampleRate, settings = loadSettings()) {
+  let t = 0;
+  const core = lipCore(sampleRate, (buf) => {
+    const end = Math.round(t * sampleRate), n = buf.length;
+    for (let i = 0; i < n; i++) { const k = end - n + i; buf[i] = k >= 0 && k < samples.length ? samples[k] : 0; }
+  }, () => t * 1000, settings, () => {});
+  return { readAt: (sec) => { t = sec; return core.read(); }, settings };
+}
+
+function lipCore(sampleRate, fill, clock, settings, stop) {
+  const buf = new Float32Array(2048);
+  const dec = Math.max(1, Math.round(sampleRate / 11025)), fs = sampleRate / dec;
   const n = Math.floor(buf.length / dec), x = new Float64Array(n);
   const P = Math.round(fs / 1000) + 3;
   const st = { vol: 0, voiced: 0, w: { a: 0, i: 0, u: 0, e: 0, o: 0 }, f1: 0, f2: 0 };
-  let lastT = performance.now(), cal = null;
+  let lastT = clock(), cal = null;
 
   const centers = () => {
     const c = {};
@@ -106,11 +121,11 @@ function createLipSync(ac, source, settings, stop) {
     return c;
   };
   function analyse() {
-    an.getFloatTimeDomainData(buf);
+    fill(buf);
     let sum = 0, zc = 0;
     for (let i = 0; i < buf.length; i++) { sum += buf[i] * buf[i]; if (i && (buf[i] >= 0) !== (buf[i - 1] >= 0)) zc++; }
     const rms = Math.sqrt(sum / buf.length);
-    const zcr = (zc * ac.sampleRate) / (2 * buf.length);                 // おおよその周波数（高いと、さ行などの息の音）
+    const zcr = (zc * sampleRate) / (2 * buf.length);                 // おおよその周波数（高いと、さ行などの息の音）
     // 間引き（平均でならしてから落とす）→ 高域を持ち上げる → 窓
     let prev = 0;
     for (let i = 0; i < n; i++) {
@@ -131,7 +146,7 @@ function createLipSync(ac, source, settings, stop) {
     return { rms, zcr, f1, f2 };
   }
   function read() {
-    const now = performance.now(), dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
+    const now = clock(), dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
     const r = analyse();
     const level = Math.min(1, Math.max(0, (r.rms - settings.gate) / (settings.gate * 9)) * settings.gain);
     const ok = r.f1 > 0 && r.f2 > 0 && r.zcr < 3000;

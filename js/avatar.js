@@ -1383,7 +1383,7 @@ function earDeform(x, y, out) {
 // 点ごとに面へ沿わせないので、形は曲がらない（直線は直線のまま）。前は、ヘアピンの全部を、別の場所（kurage02 の髪飾りの位置）の
 // 1 つの基準点で動かしていて、左右のピンが髪とずれた。ヘッドホンは顔の面に点ごとに沿わせていて、形がゆがんだ
 //   spec = { anchor: [x, y]（モデルの座標）, follow: 房の名前（その房が揺れると、一緒に動く。組み立ての道具が、付いている点を覆う房を選ぶ）,
-//            surf: 'hair'（頭の髪の面。既定）| 'skin'（顔の面）| 'ear'（耳）| 'side'（頭の横から外へ出た物）, z, zx（'side' だけ） }
+//            surf: 'hair'（頭の髪の面。既定）| 'skin'（顔の面）| 'ear'（耳）| 'side'（頭の横から外へ出た物）| 'eyes'（両目と一緒に動く。眼鏡）, z, zx（'side' だけ） }
 //   'side': 奥行き z（顔の半幅の割合）の点として回し、横を向くと、向いた側へは細く、反対側へは広く見せる（zx。makeGroup と同じ）
 //   stand: true（上へ伸びる毛 sprout は、書かなければ true。ほかは false = 前と同じ）: 面から立っている物。位置は、付いている点と同じに動かし、
 //          向きは、頭のかしげだけを写す（面の縮みは写さない）。面に寝ている物（ヘアピン）は、面と一緒に縮むが、面から立つ毛は、縮まない。
@@ -1407,6 +1407,21 @@ function makeFrame(spec, ax0, ay0, standDef = false) {
     f.stamp = frameT;
     if (!F) resolve();
     if (g) g.update();
+    if (spec.surf === 'eyes') {
+      // 両目にまたがる硬い物（眼鏡）。左右の目の中心が、それぞれの目の動きで行く先を結んで、1 枚の板にする:
+      // 横の軸 = 両目を結ぶ向きと間隔（横を向いて両目が寄れば、同じだけ狭くなる）、縦の軸 = 左右の目の縦の動きの平均。
+      // 肌の面（surf: 'skin'）に付けると、上下を向いたとき、目だけが顔の中を滑って、レンズから外れる
+      const eR = eyes.R, eL = eyes.L, dx = eL.cx - eR.cx;
+      eR.group.apply(eR.cx, ay, o0); eL.group.apply(eL.cx, ay, o1);
+      const jx0 = (o1[0] - o0[0]) / dx, jx1 = (o1[1] - o0[1]) / dx, rx = o0[0], ry = o0[1], lx = o1[0], ly = o1[1];
+      eR.group.apply(eR.cx, ay + FRAME_H, o2);
+      let vy0 = o2[0] - rx, vy1 = o2[1] - ry;
+      eL.group.apply(eL.cx, ay + FRAME_H, o2);
+      vy0 = (vy0 + o2[0] - lx) / (2 * FRAME_H); vy1 = (vy1 + o2[1] - ly) / (2 * FRAME_H);
+      f.p[0] = rx + (ax - eR.cx) * jx0; f.p[1] = ry + (ax - eR.cx) * jx1;
+      f.J[0] = jx0; f.J[1] = vy0; f.J[2] = jx1; f.J[3] = vy1;
+      return;
+    }
     if (stand) {
       F(ax, ay, o0);
       f.p[0] = o0[0]; f.p[1] = o0[1];
@@ -2542,6 +2557,7 @@ async function playAudio() {
     status('音声を再生できませんでした: ' + err.message);
   }
 }
+let offLip = null, offLipT = -1;   // 動画の書き出し（?offline=1）で、音声の波形から読む口パク
 function trackLip() {
   const r = lip.read();
   applyVowels(r.w, r.vol, r.voiced);
@@ -2738,6 +2754,7 @@ function updateTargets(time) {
     return;
   }
   if (shapeEdit) { for (const v of LS.VOWELS) oneHot[v] = v === shapeEdit ? 1 : 0; applyVowels(oneHot, 1, 1, 1); }
+  else if (offLip) { const r = offLip.readAt(offLipT); applyVowels(r.w, r.vol, r.voiced); }   // 動画の書き出し（?offline=1）
   else if (lipOn && lip) trackLip();
   else if (talkDemo >= 0) trackTalkDemo(time);
   else if (lipDemo >= 0) trackLipDemo(time);
@@ -3385,6 +3402,24 @@ if (q.has('sim')) {
   const n = Math.round(+q.get('sim') * 60);
   const hold = () => { render(n * 1000 / 60, 1e-6); requestAnimationFrame(hold); };
   requestAnimationFrame(() => { for (let i = 1; i <= n; i++) { skipDraw = i < n; step(i * 1000 / 60, 1 / 60); } hold(); });
+} else if (q.has('offline')) {
+  // 動画の書き出し用（?offline=1。書かなければ、前と同じ）: 自分では進めない。外の道具（tools/render_talk.mjs）が、1 コマずつ進めて、絵を受け取る。
+  //   frame(ミリ秒, 秒) その時刻へ 1 コマ進めて描き、絵（PNG の data URL。背景は ?bg=transparent で透過）を返す
+  //   audio(URL) 音声を読み込む → at(秒) で、その音声の中の時刻を指定する（口が、その時刻の声で動く。負の数・終わりより先は、無音）
+  //   expr(名前) 表情、look(x, y) 見る先（−1〜1。マウスの位置と同じ）
+  window.__offline = {
+    frame: (ms, dt) => { step(ms, dt); return view.toDataURL('image/png'); },
+    audio: async (url) => {
+      const raw = await (await fetch(url)).arrayBuffer();
+      const ac = new OfflineAudioContext(1, 48000, 48000), b = await ac.decodeAudioData(raw);
+      offLip = LS.createLipSyncFromSamples(b.getChannelData(0), b.sampleRate, lipSet);
+      offLipT = -1;
+      return b.duration;
+    },
+    at: (sec) => { offLipT = sec; },
+    expr: (name) => { setExpr(name); return exprName; },
+    look: (x, y) => { mouse.x = x; mouse.y = y; },
+  };
 } else requestAnimationFrame(frame);
 window.__ready = true;
 window.__state = () => ({ mode, expr: exprName, yaw: cur.yaw, pitch: cur.pitch, user: Object.assign({}, USER) });   // 確認の道具（uicheck.mjs）が読む

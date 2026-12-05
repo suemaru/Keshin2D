@@ -127,6 +127,13 @@ def main():
         if len(cl):
             neck[hb.max() + 1:hb.max() + cl[0], x] = True
     neck &= aN > 0.05
+    # char.json の neck_ymax（3 倍の絵の行。書かなければ、しない = 前と同じ）: 首を、この行より上だけにする。
+    # 「服」は、肌でない所のいちばん大きい塊。えりが、肌に近い色の服（薄いピンクのケープ・リボン・ブローチ）に囲まれて、
+    # 服の本体から離れた島になっているキャラは、えりが「服」に入らず、首が、えり・ブローチを抜けて、下の服まで伸びる。
+    # すると、首から下の絵（11_neck_down）から首を取るとき、首ではなく、ブローチやリボンの塊が「首の肌」に選ばれる。
+    # えりの上の端と下の端の間の行を書く
+    if CHAR.get('neck_ymax'):
+        neck &= yy < int(CHAR['neck_ymax'])
     E0 = toneL & ~head & ~K0 & (yy < EAR_YMAX)
     n, lab, st, _ = cv2.connectedComponentsWithStats(E0.astype(np.uint8))
     ears = np.zeros((Hh, Ww), bool)

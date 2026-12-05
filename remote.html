@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keshin2D の合図</title>
+<!--
+  合図の 操作用のページ。ボタンを 押すと、tools/serve.py の /cue へ 合図を送り、URL に cue=1 のある ビューアの画面（ふだんの画面・OBS のブラウザソース）が 動く。
+  同じ合図は、ストリームデッキ・AI の道具からも 送れる: http://127.0.0.1:8770/cue?c=hand:wave（返事は「ok <届いた画面の数>」）
+-->
+<style>
+  :root { --bg: #16171c; --card: #22242c; --line: #3a3d4a; --text: #e8e8ea; --sub: #a3a6b4; --accent: #6c8dff; --ok: #5fd39a; --ng: #ff7a7a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 16px; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", sans-serif; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  .st { color: var(--sub); font-size: 13px; margin-bottom: 12px; min-height: 1.5em; }
+  .st.ok { color: var(--ok); } .st.ng { color: var(--ng); }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px 12px; margin: 0 0 12px; }
+  h2 { font-size: 13px; color: var(--sub); font-weight: 600; margin: 0 0 8px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  button { font: inherit; color: var(--text); background: #2c2f3a; border: 1px solid var(--line); border-radius: 9px; padding: 9px 12px; min-width: 64px; cursor: pointer; touch-action: manipulation; }
+  button:active { background: var(--accent); border-color: var(--accent); }
+  button.big { padding: 12px 16px; font-weight: 600; }
+  input[type=number] { font: inherit; width: 84px; padding: 8px; border-radius: 9px; border: 1px solid var(--line); background: #2c2f3a; color: var(--text); }
+  .note { color: var(--sub); font-size: 12px; margin-top: 8px; }
+  code { background: #2c2f3a; padding: 1px 5px; border-radius: 5px; }
+</style>
+</head>
+<body>
+<h1>Keshin2D の合図</h1>
+<div class="st" id="st">ボタンを押すと、ビューアの画面（URL に cue=1）が動きます。</div>
+
+<section><h2>手</h2><div class="row" id="hands"></div></section>
+<section><h2>歌</h2>
+  <div class="row" id="sing"></div>
+  <div class="row" style="margin-top:8px;align-items:center"><span>テンポ</span><input type="number" id="bpm" min="40" max="240" value="90"><button id="bpmset">合わせる</button></div>
+  <div class="note">「拍をたたく」を 曲に合わせて 3〜4 回 押すと、テンポと 拍の頭が そろいます。</div>
+</section>
+<section><h2>演技</h2><div class="row" id="acts"></div></section>
+<section><h2>変身</h2><div class="row" id="twin"></div></section>
+<section><h2>表情</h2><div class="row" id="exprs"></div></section>
+<div class="note">ストリームデッキ・AI の道具からは、<code>http://127.0.0.1:8770/cue?c=hand:wave</code> のように送れます（番号は、ビューアの窓に出ている番号）。</div>
+
+<script>
+  const HANDS = [['wave', '手をふる'], ['bye', 'バイバイ'], ['both', '両手でふる'], ['peace', 'ピース'], ['hai', 'はーい'], ['peace2', '両手ピース'], ['pata', 'わーい'],
+    ['moji', 'もじもじ'], ['choi', 'ちょいちょい'], ['yare', 'やれやれ'], ['thumb', 'いいね'],
+    ['wan', 'わんこの手'], ['fheart', '指ハート']];
+  const SING = [['sing:toggle', 'マイクで歌う（入り／切り）', 'big'], ['tap', '拍をたたく', 'big']];
+  const ACTS = [['yami', 'ガチ恋距離'], ['doya', 'ドヤ'], ['hyoko', 'ひょこっ'], ['naki', '大泣き'], ['gyoten', '仰天'], ['gekido', '激怒']];
+  const TWIN = [['chibi:toggle', 'ちびキャラに変身（もう一度で、もとに戻る）', 'big']];
+  const EXPRS = ['通常', 'にこ', '笑顔', '照れ', '怒り', 'びっくり', '困り', 'ウインク', 'わーい', 'にしし', 'てへ', 'ジト目', 'ω', 'ぷんぷん', 'がーん'];
+  const st = document.getElementById('st');
+  async function send(c) {
+    try {
+      const r = await fetch('cue?c=' + encodeURIComponent(c), { cache: 'no-store' });
+      const t = (await r.text()).trim();
+      if (!r.ok) { st.textContent = '送れませんでした: ' + t; st.className = 'st ng'; return; }
+      const n = +(t.split(' ')[1] || 0);
+      st.textContent = n ? '送りました: ' + c + '（届いた画面 ' + n + '）' : '送りましたが、聞いている画面がありません（ビューアの画面の URL に cue=1 を付けて開いてください）';
+      st.className = n ? 'st ok' : 'st ng';
+    } catch (e) { st.textContent = 'ビューアのサーバーに つながりません（start.bat で 開いていますか？）'; st.className = 'st ng'; }
+  }
+  const add = (id, list, pre) => { const root = document.getElementById(id);
+    for (const it of list) { const [c, label, cls] = Array.isArray(it) ? it : [it, it]; const b = document.createElement('button');
+      b.textContent = label; if (cls) b.className = cls; b.addEventListener('click', () => send((pre || '') + c)); root.appendChild(b); } };
+  add('hands', HANDS, 'hand:'); add('sing', SING); add('acts', ACTS, 'act:'); add('twin', TWIN); add('exprs', EXPRS, 'expr:');
+  document.getElementById('bpmset').addEventListener('click', () => send('bpm:' + Math.round(+document.getElementById('bpm').value || 90)));
+</script>
+</body>
+</html>

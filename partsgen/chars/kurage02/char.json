@@ -212,7 +212,33 @@
   "mouthFit": 1,
   "eyeFit": 1,
   "headTilt": 1,
-  "faceDown": 1
+  "faceDown": 1,
+  "life": 1,
+  "turnQ": 1,
+  "stage": 1,
+  "jaw": 1,
+  "mouthTalk": 1,
+  "bodyTwist": 0.8,
+  "bodyTwistSpeed": 2,
+  "shoulder": 1,
+  "lipLook": 1,
+  "llVary": 0,
+  "llPrior": 0,
+  "llStrong": 0.3,
+  "llSmooth": 0.06,
+  "llFast": 1,
+  "llDelay": 0,
+  "llOpen": 1,
+  "sqLift": 0.42,
+  "sqCurve": 0.6,
+  "sqUpper": 0,
+  "lifeSquint": 1,
+  "sqAsym": 0.3,
+  "sqLag": 0.08,
+  "sqWob": 0.3,
+  "sqGaze": 1.25,
+  "gazeAmp": 1.3,
+  "handFollow": 1
  },
  "params": {
   "mouthForm": -0.1,
@@ -1719,5 +1745,84 @@
    1388,
    1703
   ]
+ },
+ "faceParts": {
+  "mouth": {
+   "仰天": "80_mouth_仰天.png",
+   "激怒": "80_mouth_激怒.png",
+   "大泣き": "80_mouth_大泣き.png"
+  },
+  "over": {
+   "涙玉": "80_over_涙玉.png"
+  }
+ },
+ "faceExprs": {
+  "仰天": {
+   "mouth": "仰天",
+   "eyeMul": 1.2,
+   "eyeBig": 0.25,
+   "irisK": -0.72,
+   "browY": 1,
+   "browAngle": -0.8,
+   "mouthFlat": 1,
+   "react": "none",
+   "fast": 1,
+   "hide": true
+  },
+  "激怒": {
+   "mouth": "激怒",
+   "eyeMul": 0.9,
+   "eyeTilt": 1.0,
+   "irisK": -0.3,
+   "browY": -0.5,
+   "browAngle": 1,
+   "browShow": 1,
+   "diffs": [
+    "怒り瞳"
+   ],
+   "react": "none",
+   "hide": true
+  },
+  "激怒_怒鳴る": {
+   "mouth": "仰天",
+   "eyeMul": 1.2,
+   "eyeTilt": 1.0,
+   "eyeBig": 0.18,
+   "irisK": -0.5,
+   "diffs": [
+    "怒り瞳"
+   ],
+   "browY": -0.35,
+   "browAngle": 1,
+   "browShow": 1,
+   "mouthFlat": 1,
+   "react": "none",
+   "fast": 1,
+   "hide": true
+  },
+  "大泣き": {
+   "mouth": "大泣き",
+   "mouthTalk": "wave",
+   "eyeMul": 1.2,
+   "eyeTilt": -0.45,
+   "irisK": 0.12,
+   "browY": 0.2,
+   "browAngle": -1,
+   "cheek": 0.4,
+   "diffs": [
+    "うるうる",
+    "涙玉"
+   ],
+   "react": "none",
+   "eyeBig": 0.2,
+   "irisSpread": 0.35,
+   "mouthDy": 0,
+   "mouthBig": 0.12,
+   "hide": true
+  }
+ },
+ "hands": true,
+ "twin": {
+  "model": "chibi_kurage"
  }
 }

@@ -9,8 +9,13 @@
 - ブラウザにキャッシュさせない（Cache-Control: no-store）。python -m http.server のままだと、
   エンジンの js を直しても、ブラウザが前の版を使い続けることがある。
 - 止めるとき: この窓で Ctrl+C を押すか、窓を閉じる。
+- 合図の入口: 配信中の画面（OBS のブラウザソースなど。URL に cue=1）へ、外から 手・演技・表情・歌を 送る。
+    GET /cue?c=<合図>  … 合図を 1 つ送る（操作用のページ remote.html・ストリームデッキ・AI の道具から）。返事は「ok <届いた画面の数>」
+    GET /events         … 画面（cue=1）が 聞き続ける（Server-Sent Events。ブラウザに 最初からある仕組み）
+  合図の書き方: hand:wave・act:gekido・expr:笑顔・sing:on|off|toggle・tap・bpm:120（英数字・かな・漢字と : _ . - だけ。40 文字まで）
+  --lan を付けると、同じ LAN の スマートフォンからも 開ける（このフォルダの中身を LAN に 配るので、家の中の ネットワークだけで 使う）
 """
-import argparse, errno, functools, http.server, json, os, shutil, subprocess, sys, threading, webbrowser
+import argparse, errno, functools, http.server, json, os, re, shutil, subprocess, sys, threading, urllib.parse, webbrowser
 
 import socket
 
@@ -30,16 +35,54 @@ class Server(http.server.ThreadingHTTPServer):
         super().server_bind()
 
 
+# 合図の入口（実験 44）: 送られた合図を、聞いている画面（/events）へ 配る
+CUE_OK = re.compile(r"^[0-9A-Za-z_:.\-\u3040-\u30ff\u4e00-\u9fff\u03c9]{1,40}$")   # \u03c9 = ω（表情の名前）
+
+
+class Cues:
+    def __init__(self):
+        self.cv = threading.Condition()
+        self.seq = 0
+        self.last = []      # (番号, 合図) の 新しい 50 個
+        self.listen = 0     # 聞いている画面の数
+
+    def push(self, c):
+        with self.cv:
+            self.seq += 1
+            self.last = (self.last + [(self.seq, c)])[-50:]
+            self.cv.notify_all()
+            return self.listen
+
+    def wait(self, after, timeout):
+        with self.cv:
+            self.cv.wait_for(lambda: self.seq > after, timeout)
+            return [x for x in self.last if x[0] > after]
+
+
+CUES = Cues()
+
+
 class NoStore(http.server.SimpleHTTPRequestHandler):
     extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map,
                       ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json",
-                      ".wasm": "application/wasm", ".task": "application/octet-stream", ".map": "application/json"}
+                      ".wasm": "application/wasm", ".task": "application/octet-stream", ".map": "application/json",
+                      ".webm": "video/webm", ".mp4": "video/mp4"}   # 実験 50: 演技「ひょこっ＋動画」の 動画（clips/）
 
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")
         super().end_headers()
 
     def do_GET(self):
+        path, _, qs = self.path.partition("?")
+        if path == "/cue":       # 合図を 1 つ受ける（実験 44）
+            c = urllib.parse.parse_qs(qs).get("c", [""])[0].strip()
+            if not CUE_OK.match(c):
+                return self.reply(400, "合図の書き方が違います（例: hand:wave・act:gekido・expr:笑顔・sing:toggle）\n")
+            n = CUES.push(c)
+            print("合図: %s（届いた画面 %d）" % (c, n))
+            return self.reply(200, "ok %d\n" % n)
+        if path == "/events":    # 画面が 聞き続ける（Server-Sent Events）
+            return self.events()
         # モデルの一覧（画面の、モデルを選ぶ欄が読む）は、models/ の中を見て、そのつど作る（自分で作ったモデルも、一覧に出る）
         if self.path.split("?", 1)[0] == "/models/index.json":
             body = json.dumps({"models": list_models()}, ensure_ascii=False).encode("utf-8")
@@ -50,6 +93,39 @@ class NoStore(http.server.SimpleHTTPRequestHandler):
             self.wfile.write(body)
             return
         super().do_GET()
+
+    def reply(self, code, text):
+        body = text.encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def events(self):
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.end_headers()
+        with CUES.cv:
+            seen = CUES.seq   # 聞きはじめる前の 合図は 送らない
+            CUES.listen += 1
+        try:
+            self.wfile.write(b"retry: 2000\n\n")
+            self.wfile.flush()
+            while True:
+                got = CUES.wait(seen, 15)
+                if got:
+                    for n, c in got:
+                        self.wfile.write(("id: %d\ndata: %s\n\n" % (n, c)).encode("utf-8"))
+                    seen = got[-1][0]
+                else:
+                    self.wfile.write(b": ping\n\n")   # つながりを 保つ（15 秒ごと）
+                self.wfile.flush()
+        except OSError:   # 画面を 閉じた（BrokenPipe・ConnectionReset など）
+            pass
+        finally:
+            with CUES.cv:
+                CUES.listen -= 1
 
     def log_message(self, fmt, *args):   # 1 回ごとの記録は出さない（失敗だけ出す）
         if len(args) > 1 and str(args[1])[:1] in "45":
@@ -107,11 +183,11 @@ def open_browser(url):
     return "既定のブラウザ"
 
 
-def bind(port):
+def bind(port, host="127.0.0.1"):
     handler = functools.partial(NoStore, directory=ROOT)
     for p in range(port, port + 21):
         try:
-            return Server(("127.0.0.1", p), handler)
+            return Server((host, p), handler)
         except OSError as e:
             if e.errno not in ADDR_IN_USE and getattr(e, "winerror", None) not in ADDR_IN_USE:
                 raise
@@ -129,6 +205,7 @@ def main():
     ap.add_argument("--port", type=int, default=8770, help="使うポートの番号（既定 8770。使われていれば次の番号）")
     ap.add_argument("--query", default="hair=1", help="URL に足す指定（既定 hair=1）")
     ap.add_argument("--no-browser", action="store_true", help="ブラウザを開かない")
+    ap.add_argument("--lan", action="store_true", help="同じ LAN の スマートフォンからも 開けるようにする（合図の 操作用のページ remote.html を スマートフォンで 使うとき。家の中の ネットワークだけで）")
     o = ap.parse_args()
 
     models = os.path.join(ROOT, "models")
@@ -136,10 +213,21 @@ def main():
         have = sorted(d for d in os.listdir(models) if os.path.isfile(os.path.join(models, d, "model.json"))) if os.path.isdir(models) else []
         sys.exit("モデル「%s」がありません（models/%s/model.json）。あるモデル: %s" % (o.model, o.model, ", ".join(have) or "なし"))
 
-    srv = bind(o.port)
+    srv = bind(o.port, "0.0.0.0" if o.lan else "127.0.0.1")
     port = srv.server_address[1]
     url = "http://127.0.0.1:%d/index.html?model=%s%s" % (port, o.model, ("&" + o.query) if o.query else "")
     print("Keshin2D を配っています: " + url)
+    if os.path.isfile(os.path.join(ROOT, "remote.html")):
+        print("合図の 操作用のページ: http://127.0.0.1:%d/remote.html（画面の URL に cue=1 が あるとき、ボタンで 手・演技・表情・歌を 出せる）" % port)
+    if o.lan:
+        try:   # 自分の LAN の番号を 知るだけ（何も 送らない）
+            s_ = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s_.connect(("192.0.2.1", 9))
+            ip = s_.getsockname()[0]
+            s_.close()
+            print("  スマートフォンからは: http://%s:%d/remote.html（同じ LAN の中だけ）" % (ip, port))
+        except OSError:
+            pass
     if not o.no_browser:
         threading.Timer(0.3, lambda: print("  " + open_browser(url) + " で開きました")).start()
     print("止めるとき: この窓で Ctrl+C を押すか、窓を閉じてください。")

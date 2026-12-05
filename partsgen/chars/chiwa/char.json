@@ -195,8 +195,9 @@
  ],
  "pad_top": 600,
  "view": {
-  "cy": 830,
-  "zoom": 0.85
+  "cx": 1309,
+  "cy": 928,
+  "zoom": 0.96
  },
  "tune": {
   "yawMax": 30,
@@ -219,12 +220,252 @@
   "link": 1,
   "browBounce": 1,
   "bodyMove": 1,
-  "lash": 1
+  "lash": 1,
+  "life": 1,
+  "toon": 0,
+  "bodyTwist": 0.8,
+  "bodyTwistSpeed": 2,
+  "shoulder": 1,
+  "turnQ": 1,
+  "stage": 1,
+  "jaw": 1,
+  "mouthTalk": 1,
+  "lipLook": 1,
+  "llVary": 0,
+  "llPrior": 0,
+  "llStrong": 0.3,
+  "llSmooth": 0.06,
+  "llFast": 1,
+  "llDelay": 0,
+  "llOpen": 1,
+  "sqLift": 0.42,
+  "sqCurve": 0.6,
+  "sqUpper": 0,
+  "lifeSquint": 1,
+  "sqAsym": 0.3,
+  "sqLag": 0.08,
+  "sqWob": 0.3,
+  "sqGaze": 1.25,
+  "iris3dIn": 0.15,
+  "iris3dHl": 0.25,
+  "iris3dUp": 1,
+  "iris3dFade": 0.38,
+  "gazeAmp": 1.3,
+  "handFollow": 1
+ },
+ "faceParts": {
+  "eyes": {
+   "驚き": "80_eyes_驚き.png",
+   "仰天": "80_eyes_仰天.png",
+   "じとー": "80_eyes_じとー.png",
+   "きらきら": "80_eyes_きらきら.png",
+   "大笑い": "80_eyes_大笑い.png",
+   "激怒": "80_eyes_激怒.png",
+   "照れ笑い": "80_eyes_照れ笑い.png",
+   "大泣き": "80_eyes_大泣き.png",
+   "あきれ": "80_eyes_あきれ.png",
+   "どや顔": "80_eyes_どや顔.png",
+   "大喜び": "80_eyes_大喜び.png"
+  },
+  "mouth": {
+   "驚き": "80_mouth_驚き.png",
+   "仰天": "80_mouth_仰天.png",
+   "じとー": "80_mouth_じとー.png",
+   "きらきら": "80_mouth_きらきら.png",
+   "大笑い": "80_mouth_大笑い.png",
+   "激怒": "80_mouth_激怒.png",
+   "照れ笑い": "80_mouth_照れ笑い.png",
+   "大泣き": "80_mouth_大泣き.png",
+   "あきれ": "80_mouth_あきれ.png",
+   "どや顔": "80_mouth_どや顔.png",
+   "大喜び": "80_mouth_大喜び.png"
+  },
+  "over": {
+   "涙玉": "80_over_涙玉.png"
+  }
+ },
+ "faceExprs": {
+  "驚き": {
+   "mouthKeys": {
+    "round": 1
+   },
+   "eyeMul": 1.2,
+   "eyeBig": 0.22,
+   "irisK": -0.82,
+   "browY": 1,
+   "talkRound": 0.75,
+   "react": "ask",
+   "hide": true
+  },
+  "仰天": {
+   "mouth": "仰天",
+   "eyeMul": 1.2,
+   "eyeBig": 0.25,
+   "irisK": -0.72,
+   "browY": 1,
+   "browAngle": -0.8,
+   "mouthFlat": 1,
+   "react": "none",
+   "fast": 1,
+   "hide": true
+  },
+  "じとー": {
+   "eyes": "じとー",
+   "mouth": "じとー",
+   "browY": -0.3,
+   "browAngle": 0.15,
+   "react": "down",
+   "hide": true
+  },
+  "きらきら": {
+   "eyes": "きらきら",
+   "mouth": "きらきら",
+   "browY": 0.6,
+   "react": "up",
+   "hide": true
+  },
+  "大笑い": {
+   "eyes": "大笑い",
+   "mouth": "大笑い",
+   "browY": 0.35,
+   "browForm": 0.3,
+   "cheek": 0.4,
+   "react": "up",
+   "hide": true
+  },
+  "激怒": {
+   "mouth": "激怒",
+   "eyeMul": 0.9,
+   "eyeTilt": 1.0,
+   "irisK": -0.3,
+   "browY": -0.5,
+   "browAngle": 1,
+   "browShow": 1,
+   "diffs": [
+    "怒り瞳"
+   ],
+   "react": "none",
+   "hide": true
+  },
+  "激怒_怒鳴る": {
+   "mouth": "仰天",
+   "eyeMul": 1.2,
+   "eyeTilt": 1.0,
+   "eyeBig": 0.18,
+   "irisK": -0.5,
+   "diffs": [
+    "怒り瞳"
+   ],
+   "browY": -0.35,
+   "browAngle": 1,
+   "browShow": 1,
+   "mouthFlat": 1,
+   "react": "none",
+   "fast": 1,
+   "hide": true
+  },
+  "ふんっ": {
+   "mouthKeys": {
+    "he": 1
+   },
+   "eyeMul": 0,
+   "browY": -0.3,
+   "browAngle": 0.7,
+   "browShow": 1,
+   "react": "none",
+   "hide": true
+  },
+  "照れ笑い": {
+   "eyes": "照れ笑い",
+   "mouth": "照れ笑い",
+   "browY": 0.1,
+   "browAngle": -0.5,
+   "cheek": 0.7,
+   "react": "shy",
+   "hide": true
+  },
+  "大泣き": {
+   "mouth": "大泣き",
+   "mouthTalk": "wave",
+   "eyeMul": 1.2,
+   "eyeTilt": -0.45,
+   "irisK": 0.12,
+   "browY": 0.2,
+   "browAngle": -1,
+   "cheek": 0.4,
+   "diffs": [
+    "うるうる",
+    "涙玉"
+   ],
+   "react": "none",
+   "eyeBig": 0.2,
+   "irisSpread": 0.35,
+   "mouthDy": 34,
+   "mouthBig": 0.12,
+   "hide": true
+  },
+  "あきれ": {
+   "eyes": "あきれ",
+   "mouth": "あきれ",
+   "browY": -0.2,
+   "browAngle": 0.2,
+   "react": "down",
+   "hide": true
+  },
+  "どや顔": {
+   "eyes": "どや顔",
+   "mouth": "どや顔",
+   "browY": -0.1,
+   "browAngle": 0.45,
+   "cheek": 0.3,
+   "react": "up",
+   "hide": true
+  },
+  "大喜び": {
+   "eyes": "大喜び",
+   "mouth": "大喜び",
+   "browY": 0.7,
+   "cheek": 0.4,
+   "react": "up",
+   "hide": true
+  },
+  "きょとん": {
+   "eyes": "驚き",
+   "browY": 0.7,
+   "react": "ask",
+   "hide": true
+  },
+  "絶叫": {
+   "mouth": "仰天",
+   "eyeMul": 1.2,
+   "irisSize": -0.6,
+   "browY": 0.8,
+   "browAngle": -0.6,
+   "react": "shock",
+   "hide": true
+  },
+  "驚き_絵の目": {
+   "eyes": "驚き",
+   "mouth": "驚き",
+   "browY": 1,
+   "react": "ask",
+   "hide": true
+  },
+  "大泣き_絵の目": {
+   "eyes": "大泣き",
+   "mouth": "大泣き",
+   "browY": 0.2,
+   "browAngle": -1,
+   "cheek": 0.4,
+   "react": "shy",
+   "hide": true
+  }
  },
  "params": {
   "mouthForm": -0.1,
   "mouthWidth": 0.91,
-  "browShow": 0.55
+  "browShow": 0.55,
+  "gazeY": 0.15
  },
  "browAmp": 22,
  "lashOver": 0,
@@ -439,6 +680,242 @@
      "of": "41",
      "axis": 1531
     }
+   },
+   "46": {
+    "out": "46_body_plain",
+    "ref": {
+     "name": "body",
+     "from": "_orig_46",
+     "box": [
+      782,
+      1900,
+      2282,
+      2900
+     ],
+     "pad": 0.0,
+     "long": 1536
+    },
+    "_comment": "描かせない。partsgen/tools/bodypatch.py が、もとの体の絵（_orig_46）の、取り出した小物の跡だけを、50・51 で埋めて作る"
+   },
+   "47": {
+    "out": "47_hp_cups",
+    "ref": {
+     "name": "body",
+     "from": "_orig_46",
+     "box": [
+      782,
+      1900,
+      2282,
+      2900
+     ],
+     "pad": 0.0,
+     "long": 1536
+    }
+   },
+   "48": {
+    "out": "48_nocollar",
+    "ref": {
+     "name": "body",
+     "from": "_nocup",
+     "box": [
+      782,
+      1900,
+      2282,
+      2900
+     ],
+     "pad": 0.0,
+     "long": 1536
+    },
+    "_comment": "えりを無くした首元。見本 _nocup は、えりを無くす前の、首の後ろ + 首 + 体（カップ・引き手なし）を重ねた絵"
+   },
+   "58": {
+    "out": "58_nocollar_b",
+    "ref": {
+     "name": "body",
+     "from": "_nocup",
+     "box": [
+      782,
+      1900,
+      2282,
+      2900
+     ],
+     "pad": 0.0,
+     "long": 1536
+    },
+    "_comment": "48 と同じ指示文の、2 つ目の案"
+   },
+   "49": {
+    "out": "49_zip_pull",
+    "ref": {
+     "name": "body",
+     "from": "_orig_46",
+     "box": [
+      1248,
+      2825,
+      1848,
+      3425
+     ],
+     "pad": 0.0,
+     "long": 1024
+    }
+   },
+   "50": {
+    "out": "50_under_hp",
+    "ref": {
+     "name": "body",
+     "from": "_orig_46",
+     "box": [
+      782,
+      1900,
+      2282,
+      2900
+     ],
+     "pad": 0.0,
+     "long": 1536
+    }
+   },
+   "51": {
+    "out": "51_under_pull",
+    "ref": {
+     "name": "body",
+     "from": "_orig_46",
+     "box": [
+      1248,
+      2825,
+      1848,
+      3425
+     ],
+     "pad": 0.0,
+     "long": 1024
+    }
+   },
+   "52": {
+    "out": "52_hp_cup_l",
+    "ref": {
+     "name": "body",
+     "from": "_orig_46",
+     "box": [
+      782,
+      1900,
+      2282,
+      2900
+     ],
+     "pad": 0.0,
+     "long": 1536
+    },
+    "_comment": "描かせない。bodypatch.py が、47 を左右に分けて作る"
+   },
+   "53": {
+    "out": "53_hp_cup_r",
+    "ref": {
+     "name": "body",
+     "from": "_orig_46",
+     "box": [
+      782,
+      1900,
+      2282,
+      2900
+     ],
+     "pad": 0.0,
+     "long": 1536
+    },
+    "_comment": "描かせない。bodypatch.py が、47 を左右に分けて作る"
+   },
+   "54": {
+    "out": "54_lapel_l",
+    "ref": {
+     "name": "body",
+     "from": "_orig_46",
+     "box": [
+      782,
+      1900,
+      2282,
+      2900
+     ],
+     "pad": 0.0,
+     "long": 1536
+    },
+    "_comment": "描かせない。bodypatch.py が、もとの体の絵から、多角形（extras.patch.front）の中を切り出して作る"
+   },
+   "55": {
+    "out": "55_lapel_r",
+    "ref": {
+     "name": "body",
+     "from": "_orig_46",
+     "box": [
+      782,
+      1900,
+      2282,
+      2900
+     ],
+     "pad": 0.0,
+     "long": 1536
+    },
+    "_comment": "描かせない。bodypatch.py が、もとの体の絵から、多角形（extras.patch.front）の中を切り出して作る"
+   },
+   "56": {
+    "out": "56_zip_bar",
+    "ref": {
+     "name": "body",
+     "from": "_orig_46",
+     "box": [
+      1248,
+      2825,
+      1848,
+      3425
+     ],
+     "pad": 0.0,
+     "long": 1024
+    },
+    "_comment": "描かせない。bodypatch.py が、もとの体の絵から、多角形（extras.patch.front）の中を切り出して作る"
+   },
+   "57": {
+    "out": "57_neck_full",
+    "ref": {
+     "name": "body",
+     "from": "_orig_57",
+     "box": [
+      782,
+      1900,
+      2282,
+      2900
+     ],
+     "pad": 0.0,
+     "long": 1536
+    },
+    "_comment": "描かせない。bodypatch.py が、もとの絵（extras.layers の dump）から作る"
+   },
+   "59": {
+    "out": "59_collar_rear",
+    "ref": {
+     "name": "body",
+     "from": "_orig_46",
+     "box": [
+      782,
+      1900,
+      2282,
+      2900
+     ],
+     "pad": 0.0,
+     "long": 1536
+    },
+    "_comment": "描かせない。bodypatch.py が、体の絵の、首の後ろを回っている所から作る"
+   },
+   "60": {
+    "out": "60_neck_backfill",
+    "ref": {
+     "name": "body",
+     "from": "_orig_46",
+     "box": [
+      782,
+      1900,
+      2282,
+      2900
+     ],
+     "pad": 0.0,
+     "long": 1536
+    },
+    "_comment": "描かせない。bodypatch.py が、1 色の塗り（髪の影の色）として作る。首の裏に敷いて、下を向く・かしげる・ひねるときの すき間から、背景が見えないようにする"
    }
   },
   "layers": [
@@ -486,6 +963,48 @@
       0.24
      ]
     }
+   },
+   {
+    "name": "シャツ",
+    "job": "46",
+    "replace": "シャツ",
+    "dump": true
+   },
+   {
+    "name": "引き手",
+    "job": "49",
+    "replace": "シャツ"
+   },
+   {
+    "name": "引き手の留め具",
+    "job": "56",
+    "replace": "シャツ"
+   },
+   {
+    "name": "ヘッドホン左",
+    "job": "52",
+    "replace": "シャツ"
+   },
+   {
+    "name": "ヘッドホン右",
+    "job": "53",
+    "replace": "シャツ"
+   },
+   {
+    "name": "首の裏の髪",
+    "job": "60",
+    "replace": "首"
+   },
+   {
+    "name": "えり後ろ",
+    "job": "59",
+    "replace": "首"
+   },
+   {
+    "name": "首",
+    "job": "57",
+    "replace": "首",
+    "dump": true
    }
   ],
   "physics": [
@@ -539,8 +1058,196 @@
     "frame": {
      "follow": "auto"
     }
+   },
+   {
+    "id": "headphones",
+    "label": "ヘッドホン",
+    "type": "rigid",
+    "attach": "body",
+    "solid": "each",
+    "layers": [
+     "ヘッドホン左",
+     "ヘッドホン右"
+    ],
+    "pivot": [
+     1.235,
+     0.133
+    ],
+    "z": 30,
+    "bob": 330.0,
+    "gain": 0.5,
+    "k": 160,
+    "c": 14,
+    "max": 0
+   },
+   {
+    "id": "zipPull",
+    "label": "ファスナーの引き手",
+    "type": "pendulum",
+    "stiff": true,
+    "attach": "body",
+    "layers": [
+     "引き手"
+    ],
+    "pivot": [
+     0.49,
+     0.054
+    ],
+    "z": 25,
+    "gain": 3.5,
+    "k": 110,
+    "c": 10.0,
+    "max": 0.4
    }
-  ]
+  ],
+  "patch": {
+   "out": "46",
+   "base": "_orig_46",
+   "fills": [
+    {
+     "under": "50",
+     "parts": [
+      "47"
+     ]
+    },
+    {
+     "under": "51",
+     "parts": [
+      "49"
+     ]
+    }
+   ],
+   "split": {
+    "47": [
+     "52",
+     "53"
+    ]
+   },
+   "grow": 5,
+   "feather": 2,
+   "front": [
+    {
+     "job": "56",
+     "poly": [
+      [
+       1517,
+       2992
+      ],
+      [
+       1561.5,
+       2992
+      ],
+      [
+       1561.5,
+       3091
+      ],
+      [
+       1559,
+       3096.5
+      ],
+      [
+       1555,
+       3098.5
+      ],
+      [
+       1523,
+       3098.5
+      ],
+      [
+       1519,
+       3096.5
+      ],
+      [
+       1517,
+       3091
+      ]
+     ]
+    }
+   ],
+   "holes": [
+    "49"
+   ],
+   "neck": {
+    "src": "_orig_57",
+    "out": "57",
+    "y0": 2036,
+    "y1": 2300,
+    "keep_y1": 2222,
+    "band": 34,
+    "edge": 30,
+    "flat": true,
+    "collar": false
+   },
+   "rear": {
+    "out": "59",
+    "y": 2100,
+    "overlap": 8,
+    "x": [
+     1100,
+     1980
+    ],
+    "inset": 22,
+    "max_gap": 340
+   },
+   "redraw": {
+    "job": "58",
+    "box": [
+     794,
+     1900,
+     2270,
+     2681
+    ],
+    "feather": 6,
+    "neck_y": 2110,
+    "neck_pad": 10,
+    "neck_ramp": 40,
+    "thick_y1": 2235
+   },
+   "despeckle": {
+    "47": [
+     [
+      1320,
+      2420,
+      1385,
+      2500
+     ]
+    ]
+   },
+   "backfill": {
+    "out": "60",
+    "poly": [
+     [
+      1215.7,
+      2023.5
+     ],
+     [
+      1848.1,
+      2023.5
+     ],
+     [
+      1848.1,
+      2335.7
+     ],
+     [
+      1797.6,
+      2382.2
+     ],
+     [
+      1266.2,
+      2382.2
+     ],
+     [
+      1215.7,
+      2335.7
+     ]
+    ],
+    "color": [
+     162,
+     72,
+     38
+    ]
+   }
+  }
  },
  "mouthVector": {
   "line": "#9a3a40",
@@ -613,8 +1320,8 @@
  },
  "talkDemo": "こんにちは、チワです。きょうも いちにち、よろしくおねがいします。えへへ、うまく しゃべれてるかな。みてくれて、ありがとー。",
  "eyeTune": {
-  "puru": 1,
-  "lens": 1,
+  "puru": 1.2,
+  "lens": 1.5,
   "shimmer": 1,
   "gazeBounce": 1
  },
@@ -3833,7 +4540,7 @@
  },
  "head_tone_gain": true,
  "neck_line_black": 12,
- "neck_back": true,
+ "neck_back": false,
  "key_mouth_scale": {
   "closed": 0.83
  },
@@ -3910,5 +4617,102 @@
     1620
    ]
   ]
+ },
+ "neck_back_wide": 150,
+ "neck_back_inset": 22,
+ "castShadow": [
+  {
+   "id": "neck",
+   "cast": [
+    "輪郭ベース"
+   ],
+   "on": "首",
+   "after": "首",
+   "dy": 66,
+   "color": [
+    0.893,
+    0.675,
+    0.617
+   ],
+   "pitch": 1.0
+  },
+  {
+   "id": "hair",
+   "castPath": "頭/前髪",
+   "on": "face",
+   "after": "目の下の印",
+   "dy": 28,
+   "color": [
+    0.893,
+    0.675,
+    0.617
+   ]
+  },
+  {
+   "id": "head",
+   "cast": [
+    "輪郭ベース"
+   ],
+   "on": [
+    "えり後ろ",
+    "シャツ",
+    "ヘッドホン左",
+    "ヘッドホン右"
+   ],
+   "dy": 130,
+   "color": [
+    0.787,
+    0.693,
+    0.67
+   ]
+  },
+  {
+   "id": "cup",
+   "cast": [
+    "ヘッドホン左",
+    "ヘッドホン右"
+   ],
+   "on": "シャツ",
+   "after": "シャツ",
+   "dy": 28,
+   "color": [
+    0.787,
+    0.693,
+    0.67
+   ]
+  },
+  {
+   "id": "pin",
+   "cast": [
+    "髪飾り1",
+    "髪飾り2",
+    "髪飾り3"
+   ],
+   "onPath": "頭/前髪",
+   "after": "前房12",
+   "dy": 16,
+   "color": [
+    0.68,
+    0.545,
+    0.49
+   ]
+  }
+ ],
+ "bodyTwist": {
+  "rn": 108,
+  "z0": 90,
+  "cell": 24,
+  "nky": 1390
+ },
+ "headDrop": 75,
+ "layer_order": [
+  {
+   "name": "首の裏の髪",
+   "under": "後頭部"
+  }
+ ],
+ "hands": true,
+ "twin": {
+  "model": "chibi"
  }
 }

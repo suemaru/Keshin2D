@@ -21,6 +21,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf('--' + k); return i >= 0 ? +argv[i + 1] : d; };
 const [listFile, outDir] = argv;
+const SIZE_H = +(process.env.AVATAR_SHOOT_H || 0);   // 実験版: 横長の画面で撮る（環境変数 AVATAR_SHOOT_H = 高さ。--size が 幅になる）
 const SIZE = opt('size', 1100), JOBS = Math.max(1, opt('jobs', 2)), TIMEOUT = opt('timeout', 60) * 1000;
 if (!CHROME) { console.log('Chrome / Edge が見つかりません（環境変数 AVATAR_CHROME で、実行ファイルを指定できます）'); process.exit(1); }
 const poses = JSON.parse(await readFile(listFile, 'utf8'));
@@ -45,7 +46,7 @@ const port = server.address().port;
 // ---- Chrome を 1 つ起動して、操作用の接続（CDP）をつなぐ
 async function launch(slot) {
   const prof = profDir('shoot' + slot);   // 使い回すプロファイル（作っては消さない。シークレットモードなので、前の実行の状態は残らない。chromeclose.mjs に経緯）
-  const chrome = spawn(CHROME, ['--headless=new', ...CHROME_FLAGS, ...RENDER_FLAGS, '--hide-scrollbars', `--window-size=${SIZE},${SIZE}`,
+  const chrome = spawn(CHROME, ['--headless=new', ...CHROME_FLAGS, ...RENDER_FLAGS, '--hide-scrollbars', `--window-size=${SIZE},${SIZE_H || SIZE}`,
     '--disk-cache-size=1', '--remote-debugging-port=0', '--user-data-dir=' + prof, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   const wsUrl = await new Promise((resolve, reject) => {
     let buf = ''; const t = setTimeout(() => reject(new Error('Chrome が起動しません')), 30000);
@@ -74,7 +75,7 @@ async function launch(slot) {
     await closeChrome(chrome, wsUrl);
   };
   await b.cdp('Runtime.enable'); await b.cdp('Page.enable'); await b.cdp('Network.enable');
-  await b.cdp('Emulation.setDeviceMetricsOverride', { width: SIZE, height: SIZE, deviceScaleFactor: 1, mobile: false });
+  await b.cdp('Emulation.setDeviceMetricsOverride', { width: SIZE, height: SIZE_H || SIZE, deviceScaleFactor: 1, mobile: false });
   return b;
 }
 

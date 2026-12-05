@@ -66,6 +66,15 @@
   --static-min <面積>（eye だけ。--dark-static と一緒に。書かなければ 0 = 前と同じ）: 見本の中の「白目から離れた、濃い塊」のうち、この画素数より小さい物は、
          動かない線にしない。目尻のはねのそばの短い毛・下まつげの点が、白目から離れた小さな塊になり、広げて、シートの帯から四角く抜かれる
          （はねの付け根に、四角い欠けができる）。眉のふち・耳の線・鼻の影（動かない線にしたい物）は、ずっと大きい
+  --inner-taper <割合>（eye だけ。書かなければ 0 = 前と同じ）: 目を半分ほど閉じると、目頭のまつげの先が、帯から離れて、上へ折れて見えるとき（例 0.3）。
+         eye.json の各キーに、まつげの帯の絵を動かすときだけ使う、上のふち Tb を足す（T・B・L と、絵は、前と同じ物が出る）。
+         Tb は、目頭の側（列の右の端から、この割合まで。その 1.5 倍の所で T に戻る）で、T と決め方が違う:
+         (1) その列の、帯の絵のいちばん上にする（白目のふちに沿う細い線と、帯の先が、すき間を空けて描かれていると、T は、白目のすぐ上に決まり、
+             帯の上半分と先が「帯の外 = 形を変えずに運ぶ所」になる。運ぶ量はキーごと・列ごとに違うので、半目で、先だけが、ずれる）
+         (2) 太さを、左右 ±22 列の最小でならしたあと、同じ幅の最大で戻す（最小だけだと、端の細さが、22 列ぶん内側へ広がる。
+             上へ出る幅の狭い毛は、消えたまま）
+         確かめ方: 確認の絵 _eye_check の、紫の線（Tb）が、目頭で、帯と先の上のふちに沿っているか。モデルでは、目の開き 0.8〜0.25 の止めた絵を、
+         目頭を 10 倍に拡大して見る。二重の線・下まつげ・目尻の線は、前と同じ T で動く（見た目は変わらない）
 """
 import sys, os, json
 import numpy as np, cv2
@@ -87,6 +96,7 @@ STATIC_MIN = 0             # 白目から離れた濃い塊のうち、これよ
 SOFT_LINES = False         # 下まつげ・目尻の絵を、肌より暗いぶんだけ不透明にした、なめらかな絵にする（--soft-lines。False なら前と同じ）
 LASH_RB = 30               # 濃いまつげと見なす、赤みの幅（R − B が、これ未満。--lash-rb。30 なら前と同じ）
 LASH_LUM = 84              # 濃いまつげと見なす、明るさの上限（--lash-lum。84 なら前と同じ）
+INNER_TAPER = 0.0          # 目頭の側（列の右の端から、この割合まで）で、帯の先の細さを、内側へ広げない（--inner-taper。0 なら前と同じ）
 
 
 def dark_static(ref):
@@ -432,8 +442,10 @@ def crease_rgba(c, keep):
     return np.dstack([inp, (a * 255)]).astype(np.uint8), full > 0
 
 
-def eye_lines(lash, white, xr=None):
-    """列ごとの、上まつげの帯の上のふち T・下のふち B・下まぶたの線 L（白目の下のふち）。xr = (xa, xb) を渡すと、その範囲で出す"""
+def eye_lines(lash, white, xr=None, taper=None):
+    """列ごとの、上まつげの帯の上のふち T・下のふち B・下まぶたの線 L（白目の下のふち）。xr = (xa, xb) を渡すと、その範囲で出す。
+    taper = 目頭の側の決め方を変える割合（--inner-taper。渡さなければ INNER_TAPER。0 なら前と同じ）"""
+    taper = INNER_TAPER if taper is None else taper
     has_white = white.sum() > 300
     T = np.full(CW, np.nan, np.float32); B = T.copy(); Lw = T.copy()
     # 上まつげの帯 = まつげの塊のうち、いちばん大きいもの
@@ -485,10 +497,31 @@ def eye_lines(lash, white, xr=None):
                 B2[i] = L2[i] = mid
                 T2[i] = min(T2[i], mid - 2)
     B2, L2 = smooth1(med1(B2), 2.5), smooth1(med1(L2), 2.5)
+    w = None
+    if taper > 0:
+        # --inner-taper: 目頭の側（列の右の端から、この割合まで。その 1.5 倍の所で、前と同じ決め方へ、なだらかに戻す）だけ、上のふちの決め方を変える。
+        # 半目で、目頭のまつげの先が、帯から離れて、上へ折れて見えるのを直す。原因は 2 つ（どちらも、上のふち T が、帯のまん中を横切り、
+        # 帯の上半分と先が「T より上 = 形を変えずに運ぶ所」になる。運ぶ量はキーごと・列ごとに違うので、半目では、先だけが、ずれる）:
+        #  (1) 目頭の端の数列では、白目のふちに沿う細い線と、帯の先（赤茶）が、すき間を空けて描かれている。「白目のすぐ上から続くまつげ」は、
+        #      細い線だけになり、T が、白目のすぐ上に決まる（開いた目で、帯の絵のいちばん上は 43 画素上なのに、太さ 3）。
+        #      → その列の T は、帯の絵（いちばん大きい塊）の、いちばん上にする
+        #  (2) 太さを最小でならすと、端の細さが、22 列ぶん内側へ広がる → 下で、最小でならした物を、同じ幅の最大で戻す
+        d = (len(xs) - 1 - np.arange(len(xs), dtype=np.float32)) / float(len(xs))        # 目頭の端からの遠さ（列の数に対する割合）
+        w = np.clip((1.5 * taper - d) / (0.5 * taper), 0, 1)
+        if has_white:
+            for i, x in enumerate(xs):
+                ys = np.where(band[:, x])[0]
+                if w[i] > 0 and len(ys) and ys.min() < T2[i]:
+                    T2[i] += (ys.min() - T2[i]) * w[i]
     # 帯の上のふちは、上へ出る毛（はね）を除いた、帯の本体のふち。太さを、左右 ±22 列の最小でならしてから、B から引く
-    th = np.maximum(B2 - T2, 2)
-    k = 22; p = np.pad(th, k, mode="edge")
-    th = np.array([p[i:i + 2 * k + 1].min() for i in range(len(th))], np.float32)
+    th0 = np.maximum(B2 - T2, 2)
+    k = 22; p = np.pad(th0, k, mode="edge")
+    th = np.array([p[i:i + 2 * k + 1].min() for i in range(len(th0))], np.float32)
+    if w is not None:
+        # 最小でならした物を、同じ幅の最大で戻す（幅の狭い出っぱり = はね は消えたまま。端へ向かう太さの変わり方は、もとの形に戻る）
+        q = np.pad(th, k, mode="edge")
+        op = np.minimum(np.array([q[i:i + 2 * k + 1].max() for i in range(len(th))], np.float32), th0)
+        th = th + (op - th) * w
     T2 = B2 - smooth1(th, 6.0)
     B2 = np.maximum(B2, T2 + 2); L2 = np.maximum(L2, B2)
     return xa, xb, T2, B2, L2
@@ -539,7 +572,9 @@ def do_eye(work, sheet, grid, names, refjson, nohair):
             # 下まぶたの線（--lower-rim）は、まつげの帯に入った黒い所も、下まつげの絵に残す（開いた目では、同じ線を 2 枚で描くことになるが、
             # どちらも下まぶたの線 L について動くので、重なる。笑って細めた目など、別のキーの絵に替わっても、線の全体が残る）
             r_[7] = r_[7] | r_[9]
-    LN = {r_[0]: eye_lines(r_[2], r_[3], xr) for r_ in res if r_[0] != "-"}
+    LN = {r_[0]: eye_lines(r_[2], r_[3], xr, taper=0) for r_ in res if r_[0] != "-"}
+    # --inner-taper: まつげの帯の絵を動かすときだけ使う、上のふち（Tb）を、別に出す。前からの T（二重の線・下まつげ・目尻の線の切り分けと動き）は、変えない
+    LNB = {r_[0]: eye_lines(r_[2], r_[3], xr, taper=INNER_TAPER) for r_ in res if r_[0] != "-"} if INNER_TAPER > 0 else {}
     # 二重の線は、半目のコマから取る（まつげの帯が下がって、線が、端から端まで 1 本で見えている）。開いた目のコマでは、線の左半分が
     # まつげのはねに切られて別の塊になり、右の 4 割しか取れなかった（目を閉じると、短い切れ端だけが、まぶたに浮いて見えた）。
     # エンジンは、この 1 本を、まつげの下に敷いて、帯の動きの 4 割だけ動かす（開いた目では、左半分が、まつげの下に隠れる）
@@ -603,6 +638,9 @@ def do_eye(work, sheet, grid, names, refjson, nohair):
                 rgba_u = soft_rgba(c, under, core_erode=1)
         data["keys"][name] = {"xa": xa, "xb": xb, "T": [round(float(v), 2) for v in T], "B": [round(float(v), 2) for v in B], "L": [round(float(v), 2) for v in L],
                               "closed": bool(white.sum() <= 300)}
+        Tb = LNB[name][2] if LNB.get(name) is not None else None
+        if Tb is not None:
+            data["keys"][name]["Tb"] = [round(float(v), 2) for v in Tb]
         al = rgba[..., 3:4] / 255.0
         v = (rgba[..., :3] * al + g * (1 - al)).astype(np.uint8).copy()
         if name == "open":
@@ -613,13 +651,15 @@ def do_eye(work, sheet, grid, names, refjson, nohair):
             v = (crease_view[1][..., :3] * au + v * (1 - au)).astype(np.uint8)
         v[white] = (v[white] * 0.4 + np.array([255, 255, 255]) * 0.6).astype(np.uint8)
         for i, x in enumerate(range(xa, xb + 1)):
-            for arr, col in ((T, (255, 60, 60)), (B, (255, 220, 0)), (L, (0, 120, 255))):
+            for arr, col in ((T, (255, 60, 60)), (B, (255, 220, 0)), (L, (0, 120, 255))) + (((Tb, (255, 0, 255)),) if Tb is not None else ()):
                 y = int(round(arr[i]))
                 if 0 <= y < CH:
                     v[y, x] = col
         cv2.putText(v, name, (8, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 0), 2)
         tiles.append(np.hstack([c.astype(np.uint8), v]))
         print("%-12s ずれ dx %+d dy %+d  肌の差 %+.0f %+.0f %+.0f  開き（まん中） %.1f  帯の太さ %.1f  白目 %d" % (name, dx, dy, *dskin, float((L - B)[len(B) // 2]), float((B - T)[len(B) // 2]), int(white.sum())))
+        if Tb is not None:
+            print("             目頭の端の太さ: 前からの線 %.1f → 帯の絵の上のふち %.1f（端から 20 列: %.1f → %.1f）" % (float((B - T)[-1]), float((B - Tb)[-1]), float((B - T)[-21]), float((B - Tb)[-21])))
     json.dump(data, open(jp, "w"))
     chk = np.vstack(tiles)
     p = os.path.join(out, "_eye_check_%s.png" % os.path.splitext(os.path.basename(sheet))[0])
@@ -745,6 +785,8 @@ if __name__ == "__main__":
         i_ = sys.argv.index("--lash-rb"); LASH_RB = float(sys.argv[i_ + 1]); del sys.argv[i_:i_ + 2]
     if "--lash-lum" in sys.argv:
         i_ = sys.argv.index("--lash-lum"); LASH_LUM = float(sys.argv[i_ + 1]); del sys.argv[i_:i_ + 2]
+    if "--inner-taper" in sys.argv:
+        i_ = sys.argv.index("--inner-taper"); INNER_TAPER = float(sys.argv[i_ + 1]); del sys.argv[i_:i_ + 2]
     if len(sys.argv) < 8 or sys.argv[1] not in ("eye", "mouth"):
         sys.exit(__doc__)
     (do_eye if sys.argv[1] == "eye" else do_mouth)(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5].split(","), sys.argv[6], sys.argv[7])

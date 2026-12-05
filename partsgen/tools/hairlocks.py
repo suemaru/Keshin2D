@@ -427,6 +427,8 @@ def main():
                 continue
             sp_ = tone_stats(np.concatenate([it['img'].reshape(-1, 4) for it in items])[None])
             dp_ = (dst[0] * np.array([float(cfg['parts'][part_].get('tone_dark', 0.94 if part_ == 'back' else 1.0)), 1, 1], np.float32), dst[1])
+            if cfg['parts'][part_].get('tone_shift'):   # その部分だけ、合わせる先の色（Lab）をずらす [dL, da, db]（書かなければ、しない = 前と同じ）。後ろ髪だけ赤みが残るときなど
+                dp_ = (dp_[0] + np.array([float(v_) for v_ in cfg['parts'][part_]['tone_shift']], np.float32), dp_[1])
             tone_of[part_] = (sp_, dp_)
             for it in items:
                 it['img'] = tone_apply(it['img'], sp_, dp_)

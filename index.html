@@ -69,6 +69,12 @@
   #exprs .more { display: none; margin-top: 6px; }
   #exprs.open .more { display: flex; }
   #exprs button { padding: 4px 9px; }
+  #hands button, #acts button { padding: 4px 9px; }
+  #hands .handgrp { width: 100%; font-size: 10px; color: var(--dim); margin: 4px 0 -2px; }   /* 実験 47: 使う手の 見出し */
+  #hands .handgrp:first-child { margin-top: 0; }
+  #twinrow button { padding: 4px 9px; }
+  body.twin-chibi #hands button, body.twin-chibi #acts button { opacity: .35; }   /* 実験 51・52: 変身の 途中は、手と 演技は 出ない */
+  #hands button.busy, #acts button.busy { opacity: .35; }   /* 実験 47: 手が ふさがっていて 今は 出せない／実験 49: 演技も（手を 使っている間・演技の 途中） */
 
   /* 背景: 色の丸 */
   .sw { width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 2px solid var(--line2); position: relative; }
@@ -147,6 +153,12 @@
   <div id="exprs"><div class="row favs"></div><div class="row more"></div></div>
   <div class="hint"><button id="exprtoggle" class="ghost">▸ ほかの表情</button></div>
 
+  <h2 id="handsh" hidden>手</h2>
+  <div class="row" id="hands" hidden></div>
+
+  <h2 id="actsh" hidden>演技</h2>
+  <div class="row" id="acts" hidden></div>
+
   <h2>背景と配置</h2>
   <div class="row" id="bgs">
     <button class="sw" data-bg="room" title="明るい色"></button>
@@ -157,8 +169,9 @@
   </div>
   <div class="hint">画面をドラッグで位置、ホイールで大きさ。<button id="viewreset" class="ghost">配置を戻す</button></div>
 
-  <div class="sec main" data-sec="prefs"><button class="sechead">好みに合わせる<small>動き・向きの上限・口</small></button><div class="secbody" id="prefs">
+  <div class="sec main" data-sec="prefs"><button class="sechead">好みに合わせる<small>動き・髪の色・向きの上限・口</small></button><div class="secbody" id="prefs">
     <div class="blk" id="p_feel"></div>
+    <div class="blk" id="p_hair"></div>
     <div class="blk" id="p_limits"></div>
     <div class="blk" id="p_lip"></div>
     <div class="blk" id="vowels"></div>

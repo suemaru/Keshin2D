@@ -19,7 +19,7 @@
 - ビューアやエンジン（`index.html`・`js/`）を変えたら、`node partsgen/tools/uicheck.mjs kurage02 <出力フォルダ>` と `node partsgen/tools/uicheck.mjs chiwa <出力フォルダ>` が全部 ok になる（Node.js 22 以上と、Chrome か Edge が要ります）。
 - エンジンの動きを変えたら、同梱の 2 体の見え方が変わっていないことを、変える前とあとで撮って比べる（`partsgen/tools/regress.py` の `shoot` と `compare`。くわしくは `partsgen/WORKFLOW.md` の「回帰テスト」）。**新しい動きは、モデルの設定に書いたときだけ効く項目にして、書かなければ前と同じ動きになるようにします。**
 - `vendor/` の中は変えない（同梱した外部の物。チェックサムと合わなくなります）。
-- 文書を変えたら、`README.md` と `README.en.md` の両方をそろえる。英語が難しければ、日本語だけで送ってもかまいません。
+- 文書を変えたら、`README.md` と `README.en.md` の両方をそろえる（簡体字中国語の `README.zh-CN.md` は、書ける範囲でかまいません）。英語が難しければ、日本語だけで送ってもかまいません。
 
 細かい決まりと落とし穴は [AGENTS.md](../AGENTS.md) にあります。キャラを作る道具（`partsgen/tools/`）の変更は、作者の手元で、同梱のモデルを書き出し直して確かめます（元の絵と、描かせた絵が要るため）。
 
@@ -54,7 +54,7 @@ Before sending:
 - If you changed the viewer or the engine (`index.html`, `js/`), `node partsgen/tools/uicheck.mjs kurage02 <output folder>` and the same for `chiwa` report all ok (needs Node.js 22+ and Chrome or Edge).
 - If you changed how the engine moves things, shoot the two bundled models before and after and compare them (`shoot` and `compare` in `partsgen/tools/regress.py`). **New behaviour must be an opt-in setting in the model, so that models that do not set it look the same as before.**
 - Nothing under `vendor/` is changed (bundled third-party files with checksums).
-- Documentation changes keep `README.md` and `README.en.md` in step. If you cannot write Japanese, English only is fine.
+- Documentation changes keep `README.md` and `README.en.md` in step (and the Simplified Chinese `README.zh-CN.md` where you can). If you cannot write Japanese, English only is fine.
 
 Detailed rules and pitfalls are in [AGENTS.md](../AGENTS.md) (Japanese). Changes to the character tools in `partsgen/tools/` are verified by the author, who re-exports the bundled models (that needs the source images, which are not in the repository).
 

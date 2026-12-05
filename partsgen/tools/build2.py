@@ -210,6 +210,7 @@ if os.environ.get("IRIS_BASE"):
         pm_ = pmv[:, ::-1] if (s_ == "R" and CHAR.get("iris_mirror")) else pmv
         L["21_iris_" + s_] = _place(pm_, nw_, nh_, int(round(circ_[s_][0] - nw_ / 2.0)), int(round(cyi - nh_ / 2.0)))
     print("iris scale %.3f size %dx%d centers" % (sc_, nw_, nh_), [tuple(round(float(t), 1) for t in circ_[s_]) for s_ in "LR"])
+    IRIS_PLACE = (bx0, bx1, by0, by1, nw_, nh_, {k_: tuple(v_c) for k_, v_c in circ_.items()})   # 実験 38: 瞳の 置き方の 控え（bx0・nw_ などは あとで 眉・耳が 上書きする）
 
 # ---------- 片目の拡大の上に描かせた絵（閉じた目・笑って閉じた目・片目の涙）を、左右の目の位置へ置く
 # 見本（_eyec_ref.png）は、画面左の目のまわりを横 3:縦 2 で切り出したもの。描かせた絵は、それと同じキャンバス・同じ位置に描いてある。
@@ -401,6 +402,18 @@ if KEY_EYE and CHAR.get("key_eye_trim"):
         b0_ = _bbox(wa_ > 0.5)
         L["20_eye_white_" + s_] = (wr_, wa_ * np.clip(np.minimum(xs_ - e0_, e1_ - xs_) / 2.0 + 0.5, 0, 1)[None, :])
         print("key_eye_trim: 白目 %s の左右 %d〜%d を、シートの白目の範囲 %.0f〜%.0f で切る" % (s_, b0_[0], b0_[1], e0_, e1_))
+if CHAR.get("eye_white_iris_clip"):
+    # 実験 51（チビ）: char.json の eye_white_iris_clip: [余白, ぼかし]（3 倍の絵の画素。書かなければ、しない = 前と同じ）。
+    # 白目の、鼻の側（瞳の中心より内側）を、瞳の丸み + 余白 で切る。基準の絵では、瞳のふちが 目の内側の端で、白目は 細いふちだけ（シートの白目は、そこが 広い）
+    mg_, fe_ = [float(t_) for t_ in CHAR["eye_white_iris_clip"]]
+    yy_, xx_ = np.mgrid[0:Hh, 0:Ww].astype(np.float32)
+    for s_ in "LR":
+        cx_, cy_, rr_ = [float(t_) for t_ in circ_[s_]]
+        d_ = np.hypot(xx_ - cx_, (yy_ - cy_) * 0.965)
+        in_ = (xx_ > cx_) if s_ == "L" else (xx_ < cx_)
+        k2_ = np.where(in_, np.clip((rr_ + mg_ - d_) / max(fe_, 0.1) + 0.5, 0, 1), 1.0).astype(np.float32)
+        wr_, wa_ = L["20_eye_white_" + s_]
+        L["20_eye_white_" + s_] = (wr_, wa_ * k2_)
 # ---------- 頭・眉・耳を「大きく清書させた絵」に差し替える（HEAD・BROW・EAR）。目と同じ考え方で、切り抜きは位置と大きさを知るためだけに使う
 if os.environ.get("HEAD"):
     # 頭だけ（耳・目・眉・鼻・口・首なし）を、輪郭線が一周つながった絵として大きく描かせたもの。
@@ -748,7 +761,11 @@ def cut_neck_slivers(rgb_, a_, name_):
 # char.json の neck_clean: えりの裏（首の後ろに回っている、えりの内側）を、首の下に敷く 1 枚にする（レイヤー「えり裏」。体について動く）。
 # 体の絵は、首のあった所が、首の形の穴になっている。止まっていれば首が穴をふさぐが、首は頭について少し動くので（かしげ・横向き）、
 # 穴のふちと首の間にすき間が開き、後ろ髪や背景がのぞく。穴を、左右の えり の色でつないで塗った絵を、首の下に置く
+# char.json の neck_back_wide（3 倍の絵の画素。書かなければ 0 = 前と同じ）: 穴の左右へも、その幅だけ、えりの色を延ばす。
+#   体をひねる（エンジンの tune.bodyTwist）と、えりが、首の上を横へ動いて、えりの内側のふちと首の間に、すき間が開く。そこから、えりの裏が見えるように
+# char.json の neck_back_inset（書かなければ 4 = 前と同じ）: えりの色を取る所を、穴のふちから、この画素だけ内側にする（ふちに、黒い輪郭線があるとき）
 def collar_back(rgb_, a_):
+    wide_, inset_ = int(CHAR.get("neck_back_wide", 0)), int(CHAR.get("neck_back_inset", 4))
     op_ = a_ > 0.5
     ys_, xs_ = np.where(NECK_MASK)
     cx_ = int((xs_.min() + xs_.max()) // 2)
@@ -766,11 +783,15 @@ def collar_back(rgb_, a_):
         xl_, xr_ = int(lx_.max()), cx_ + int(rx_.min())
         if xl_ < lim0_ or xr_ > lim1_:
             continue                                   # 左右のどちらかに、えりが無い行（えりより上）
-        cl_, cr_ = rgb_[y, max(xl_ - 4, 0)], rgb_[y, min(xr_ + 4, a_.shape[1] - 1)]
+        cl_, cr_ = rgb_[y, max(xl_ - inset_, 0)], rgb_[y, min(xr_ + inset_, a_.shape[1] - 1)]
         a0_, a1_ = max(xl_ - 4, 0), min(xr_ + 5, a_.shape[1])
         t_ = np.linspace(0, 1, a1_ - a0_, dtype=np.float32)[:, None]
         prgb_[y, a0_:a1_] = cl_[None, :] * (1 - t_) + cr_[None, :] * t_
         pm_[y, a0_:a1_] = True
+        if wide_ > 0:                                  # 穴の左右へ、えりの色のまま延ばす（ふだんは、えりの下に隠れている）
+            b0_, b1_ = max(a0_ - wide_, 0), min(a1_ + wide_, a_.shape[1])
+            prgb_[y, b0_:a0_] = cl_[None, :]; pm_[y, b0_:a0_] = True
+            prgb_[y, a1_:b1_] = cr_[None, :]; pm_[y, a1_:b1_] = True
     if not pm_.any():
         return None
     ys2_, xs2_ = np.where(pm_)
@@ -931,6 +952,16 @@ if os.environ.get("NECK_ONLY") and not os.environ.get("NECKDOWN"):
     nk_a[nk_a < 0.03] = 0
     L["40_neck"] = (nk_rgb, nk_a)
 ear_rgb, ear_a = L["11_ears"]
+_ei = int(CHAR.get("ear_inset", 0))   # 耳を、顔の中心へ寄せる量（3 倍の絵の画素。書かなければ 0 = 前と同じ）。髪に隠れる耳が、顔を振ったときに大きくはみ出すキャラで使う
+if _ei:
+    _el, _er = xx < cxm, xx >= cxm
+    _r2, _a2 = np.zeros_like(ear_rgb), np.zeros_like(ear_a)
+    for _m, _d in ((_el, _ei), (_er, -_ei)):
+        _rs, _as = np.roll(ear_rgb * _m[..., None], _d, axis=1), np.roll(ear_a * _m, _d, axis=1)
+        _t = _as > _a2
+        _r2[_t] = _rs[_t]
+        _a2 = np.maximum(_a2, _as)
+    ear_rgb, ear_a = _r2, _a2
 # (名前, パス, 素材, 非表示)   下から上の順
 spec = [
     ("後ろ髪2", "後ろ髪", L["back"], False),
@@ -991,6 +1022,16 @@ for env_, nm_, path_ in (("HAT", "帽子", "頭/帽子"), ("ORNAMENT", "髪飾�
         if sh_:
             Mt = np.float32([[1, 0, sh_[0]], [0, 1, sh_[1]]])
             r_, a_ = cv2.warpAffine(r_, Mt, (Ww, Hh)), cv2.warpAffine(a_, Mt, (Ww, Hh))
+        # 実験 51c（チビ）: char.json の ornament_move = [{"box": [x0, y0, x1, y1], "shift": [dx, dy]}, ...]（3 倍の絵の画素。書かなければ、しない = 前と同じ）。
+        # 髪飾りの うち、箱の中の 物だけを 動かす（髪型を 描き直して、髪の端の 位置が 基準の絵と 変わったとき。全部を 動かすのは ornament_shift）
+        for mv_ in (CHAR.get(env_.lower() + "_move") or []):
+            x0_, y0_, x1_, y1_ = [int(t_) for t_ in mv_["box"]]
+            pr_, pa_ = r_[y0_:y1_, x0_:x1_].copy(), a_[y0_:y1_, x0_:x1_].copy()
+            a_[y0_:y1_, x0_:x1_] = 0
+            dx_, dy_ = [int(t_) for t_ in mv_["shift"]]
+            m_ = pa_ > 0
+            r_[y0_ + dy_:y1_ + dy_, x0_ + dx_:x1_ + dx_][m_] = pr_[m_]
+            a_[y0_ + dy_:y1_ + dy_, x0_ + dx_:x1_ + dx_][m_] = pa_[m_]
         spec.append((nm_, path_, (r_, a_), False))
 
 # ---------- 前髪の影（前髪の形を少し下へずらして、肌に落ちる影にする）
@@ -1095,7 +1136,7 @@ def iris_variant(path, nm):
     rim = rim * rim * (3 - 2 * rim)
     return frgb * (1 - rim) + irgb * rim, ia.copy()
 
-for env_, nm_ in (("IRIS_HEART", "ハート"), ("IRIS_STAR", "しいたけ"), ("IRIS_SWIRL", "ぐるぐる"), ("IRIS_DARK", "闇")):
+for env_, nm_ in (("IRIS_HEART", "ハート"), ("IRIS_STAR", "しいたけ"), ("IRIS_SWIRL", "ぐるぐる"), ("IRIS_DARK", "闇"), ("IRIS_URU", "うるうる"), ("IRIS_ANGRY", "怒り瞳")):   # 怒り瞳: 実験 28（激怒。縦に 細い 瞳孔。ref/gekido_iris.py が 描く。作者が 4 通りから 選んだ）
     if os.environ.get(env_):
         for tom, mine in (("R", "L"), ("L", "R")):
             spec.append((nm_ + tom, "表情差分", iris_variant(os.environ[env_], "21_iris_" + mine), True))
@@ -1499,6 +1540,41 @@ for i, (name, path, src, hidden, *ex) in enumerate(spec):
             aa = a * place(*L["20_eye_white_" + ("L" if name.endswith("R") else "R")])[1]
         comp = comp * (1 - aa[..., None]) + rgb * aa[..., None]
         ca = ca + aa * (1 - ca)
+# ---------- 差し替えの目・口（実験 23）: char.json の faceParts = {"eyes": {"名前": "80_eyes_名前.png"}, "mouth": {"名前": "80_mouth_名前.png"}}。
+# faceplate.py が、モデルの座標で作った絵（置く場所は 同じ名前の .json）を、そのまま 表情差分のレイヤー（顔目_名前・顔口_名前）として足す。書かなければ 前と同じ
+# over: 顔に重ねる絵（涙の筋 など。faceover.py）。レイヤーの名前は、書いた名前そのまま
+for kind_, pre_ in (("eyes", "顔目_"), ("mouth", "顔口_"), ("over", "")):
+    for nm_, fl_ in ((CHAR.get("faceParts") or {}).get(kind_) or {}).items():
+        src_ = os.path.join(os.path.dirname(os.path.abspath(fN)), fl_)
+        im_ = cv2.imdecode(np.fromfile(src_, np.uint8), cv2.IMREAD_UNCHANGED)
+        at_ = json.load(open(src_[:-4] + ".json"))
+        fn = "L%03d.png" % len(layers)
+        cv2.imencode(".png", im_)[1].tofile(os.path.join(out, "parts", fn))
+        layers.append(dict(id=len(layers), name=pre_ + nm_, path="表情差分", src=fn, x=int(at_["x"]), y=int(at_["y"]), w=int(im_.shape[1]), h=int(im_.shape[0]),
+                           opacity=1.0, blend="normal", clip=False, hidden=True))
+# ---------- 瞳の立体感（実験 38）: 瞳を「地」（虹彩・瞳孔）と「光」（クリーム色の丸と 点）の 2 層に 分けた絵
+# （ref/iris3d_split.py --export が 作る）を、瞳ベースと 同じ 枠・縮尺・中心・鏡写しで 置き、レイヤーの 末尾に 足す（ほかの 番号は ずれない）。
+# エンジンが 目線で 地の 瞳孔を 少し 遅らせ、光を 少し 先へ ずらす（tune.iris3dIn・iris3dHl。0 なら 瞳ベースを 描く = 前と 同じ）。
+# 絵が 無ければ 何もしない（出力は 前と 同じ）。差し替え瞳の iris_variant は 使わない（光が 瞳いっぱいに 広がり、瞳の 形と ふちを 当てられる）
+if os.environ.get("IRIS_BASE") and os.environ.get("IRIS_3D_BASE") and os.environ.get("IRIS_3D_HL"):
+    ibx0, ibx1, iby0, iby1, inw, inh, icirc = IRIS_PLACE
+    for env_, nm3_ in (("IRIS_3D_BASE", "瞳3D地"), ("IRIS_3D_HL", "瞳3D光")):
+        w3_ = imread_rgba(os.environ[env_])
+        if w3_ is None or w3_.ndim != 3 or w3_.shape[2] != 4:
+            raise SystemExit("瞳の立体感の絵が読めないか、透過ではありません: " + os.environ[env_])
+        w3_ = w3_[iby0:iby1, ibx0:ibx1].astype(np.float32)   # 瞳の原画と 同じ 切り抜き（同じ キャンバスの 絵）
+        pw3_ = _premult(w3_[..., :3], w3_[..., 3] / 255)
+        for tom, mine in (("R", "L"), ("L", "R")):
+            pm3_ = pw3_[:, ::-1] if (mine == "R" and CHAR.get("iris_mirror")) else pw3_
+            rgb, a = place(*_place(pm3_, inw, inh, int(round(icirc[mine][0] - inw / 2.0)), int(round(icirc[mine][1] - inh / 2.0))))
+            ys_, xs_ = np.where(a > 0.004)
+            fn = "L%03d.png" % len(layers)
+            x0, y0 = max(0, xs_.min() - 2), max(0, ys_.min() - 2)
+            x1, y1 = min(OW, xs_.max() + 3), min(YMAX + PADY, ys_.max() + 3)
+            cv2.imwrite(os.path.join(out, "parts", fn), rgba(rgb[y0:y1, x0:x1], a[y0:y1, x0:x1]))
+            layers.append(dict(id=len(layers), name=nm3_ + tom, path="表情差分", src=fn, x=int(x0), y=int(y0) - PADY, w=int(x1 - x0), h=int(y1 - y0),
+                               opacity=1.0, blend="normal", clip=False, hidden=True))
+    print("瞳の立体感: 地と 光の 2 層を 足した")
 cv2.imwrite(os.path.join(out, "_composite.png"), rgba(comp, ca))
 
 
@@ -1647,6 +1723,7 @@ if PIN_PIECES:
 #   追加で描かせた髪飾り（花など、揺らさない本体）を、留めている房に付いた固い板にする（エンジンの rigidPins。pin_split と同じ動き）。
 #   anchor は、付いている点（そのレイヤーの箱の中の割合。書かなければ、まん中）。follow は、房の名前か "auto"（その点を覆う、いちばん上の前の髪の房）。
 #   同じ飾りに付いた揺れ物（リボン・鎖）は、extras.physics に "frame": {"pin": "<レイヤーの名前>"} と書いて、同じ板に乗せる。
+#   "stand": true で、飾りの形を、顔の向きで伸び縮みさせない（固い飾り）。
 #   前は、髪飾りの全部を、エンジンの決まった 1 点で動かしていて、横を向くと、留めている髪より約 40 画素 遅れて動いた（付け根が滑る）
 for n_, sp_ in (EXTRAS.get("pins") or {}).items():
     if n_ not in LAYER_BY_:
@@ -1656,6 +1733,10 @@ for n_, sp_ in (EXTRAS.get("pins") or {}).items():
     a_ = [round(l_["x"] + pv_[0] * l_["w"], 1), round(l_["y"] + pv_[1] * l_["h"], 1)]
     fo_ = sp_.get("follow", "auto")
     MODEL.setdefault("rigidPins", {})[n_] = {"anchor": a_, "follow": cover_clump_(*a_) if fo_ == "auto" else fo_}
+    if sp_.get("stand"):
+        # "stand": true（書かなければ前と同じ）: 位置は、付いている点と同じに動かし、向きは、頭のかしげだけを写す（面の縮み・伸びを写さない）。
+        # 樹脂・ガラスに見える固い飾り（花）が、顔を動かしたとき、伸び縮みして見えるのを止める（エンジンの makeFrame の stand）
+        MODEL["rigidPins"][n_]["stand"] = True
     print("extras.pins: %s 付いている点 %s 房 %s" % (n_, a_, MODEL["rigidPins"][n_]["follow"]))
 if CHAR.get("talkDemo"):
     MODEL["talkDemo"] = CHAR["talkDemo"]            # 「口パクデモ」のせりふ（ひらがな）
@@ -1695,6 +1776,9 @@ if KEY_EYE and KEY_EYE_IMG:
             od_ = np.argsort(mx_)
             conv_ = lambda arr: [round(float(t), 1) for t in np.interp(xs_, mx_[od_], (oy + S * (cyL_ + (kb_[1] + np.asarray(arr, np.float32) * syk_ - cyL_) * KSY_ + KDY_ + wdy_))[od_])]
             KE_[tom][nm_] = {"T": conv_(k_["T"]), "B": conv_(k_["B"]), "L": conv_(k_["L"]), "closed": bool(k_.get("closed"))}
+            if k_.get("Tb"):
+                # まつげの帯の絵を動かすときだけ使う、上のふち（keyshape.py eye の --inner-taper。無ければ、書かない = 前と同じ）
+                KE_[tom][nm_]["Tb"] = conv_(k_["Tb"])
             if CHAR.get("key_eye_trim"):
                 # キーの線が無い列（シートの白目の外）では、目の開き（L − B）を 0 にする（char.json の key_eye_trim: true。書かなければ前と同じ）。
                 # モデルの白目の絵（目の枠の絵から取る）が、シートの白目より、目頭・目尻の側へ広いと、線の無い列は、端の値のまま平らに延びる。
@@ -1731,7 +1815,10 @@ if KEY_MOUTH and KEY_MOUTH_IMG:
 # eyeLineClip: true で、下まつげ・目尻の線・二重の線を、顔の輪郭の内側だけに描く（奥の目が輪郭をまたぐキャラ。書かなければ前と同じ）
 # diffAttach: {"涙": "eye", "汗": "eye"} のように、表情の差分を、目と同じ動きにする（目のすぐ下に描いた涙・汗の粒。書かなければ、肌の面）
 # hairWrap: 後ろの房を、形を保ったまま、頭のまわりを回る塊として動かす強さ（0〜1。エンジンの HAIR_WRAP。頭の横に大きく張り出した房があるキャラ）
-for k_ in ("browAmp", "browTint", "lashOver", "lidShadow", "expr", "pinAttach", "mouthKeySharp", "keyMouthShapes", "noseAxis", "hairWrap", "diffAttach", "eyeLineClip", "hatDome"):
+# castShadow: 落ち影（あごの下の影・髪の影を、エンジンが、手前の物の形から毎フレーム描く。js/avatar.js の「落ち影」。書かなければ、無し）
+# bodyTwist: 体のひねりの、奥行きの形（js/avatar.js の BTW。書かなければ、エンジンの既定の値）
+# headDrop: 頭（顔・髪・耳・髪飾り）の全体を、体に対して下げる量（モデルの画素。書かなければ 0。えりの無い服で、首が長く見えるときなど）
+for k_ in ("browAmp", "browTint", "lashOver", "lidShadow", "expr", "pinAttach", "mouthKeySharp", "keyMouthShapes", "keyMouthAdjust", "faceExprs", "noseAxis", "hairWrap", "diffAttach", "eyeLineClip", "hatDome", "castShadow", "bodyTwist", "headDrop", "hairColor", "twin", "hands", "clips", "acts", "pitchChinFlat", "browUnder", "keyEyeUnderPin", "keyEyeWhiteFade"):
     if CHAR.get(k_) is not None:
         MODEL[k_] = CHAR[k_]                        # 眉の動きの大きさ、キャラごとの表情の足し・上書き。pinAttach: 髪飾りの動き（"skin" = 頭の面に沿う）
 if EYE_MARKS is not None and "目の下の印" in LAYER_NAMES_:

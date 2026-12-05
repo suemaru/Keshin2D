@@ -22,13 +22,23 @@ export function setupKeyShapes(env) {
     if (!KE) return null;
     const e = eyes[key], n = e.n, xa = e.xa;
     const K = {};
-    const mk = (nm, L, k, fAbove) => {
+    // 実験 54（model.json の keyEyeUnderPin。書かなければ前と同じ）: 下まつげの絵（under）の、開きの線が無い列（目尻・目頭の外）を、
+    // 目全体の開き具合（いちばん開いている所の、開いた目との比）で、縦に縮める（前は、帯と一緒に、形を変えずに下がった）。帯の絵は、その範囲で、帯より下を畳む。
+    // 目尻から下へ回る線（帯の下のふちから、白目のふちに沿って下りる線）が、半目で、帯の下から、なめらかに短くなり、閉じると、帯の下のふちに畳まれて消える
+    const PIN = !!model.keyEyeUnderPin;
+    let pinA = 0, pinB = n - 1;   // 開いた目の、開きの線がある列の、両端
+    if (PIN && KE.open && KE.open.L) { const k = KE.open; while (pinA < n - 1 && k.L[pinA] - k.B[pinA] < 2) pinA++; while (pinB > 0 && k.L[pinB] - k.B[pinB] < 2) pinB--; }
+    const mk = (nm, L, k, fAbove, kT = k.T) => {   // kT: この絵の、上のふちの線（まつげの帯の絵は、Tb があれば Tb。ほかは T）
       const nx = Math.max(6, Math.ceil(L.w / 9)), nv = (nx + 1) * ROWS;
-      const rest = new Float32Array(nv * 2), uv = new Float32Array(nv * 2), col = new Int16Array(nx + 1), idx = [];
+      const rest = new Float32Array(nv * 2), uv = new Float32Array(nv * 2), col = new Int16Array(nx + 1), idx = [], po = new Uint8Array(nx + 1);   // po: 開きの線が無い列・線の範囲の外の列（keyEyeUnderPin）
       for (let i = 0; i <= nx; i++) {
         const x = L.x + (L.w * i) / nx, j = clamp(Math.round(x - xa), 0, n - 1);
         col[i] = j;
-        const T = k.T[j], B = Math.max(k.B[j], T + 1), Lw = Math.max(k.L[j], B);
+        const outX = PIN && (x < xa + pinA - 0.5 || x > xa + pinB + 0.5);   // 開きの線の範囲の外（目尻のはね・目頭の先）
+        if (outX && nm !== 'under') po[i] = 2;   // 帯の絵: 範囲の外は、帯より下を畳む（左右の目で、端の列に開きの線があっても無くても、同じに動かす）
+        const pinU = PIN && nm === 'under' && (k.L[j] - k.B[j] < 2 || outX), pc = clamp(j, Math.min(pinA, pinB), Math.max(pinA, pinB));
+        if (pinU) po[i] = 1;
+        const T = kT[j], B = Math.max(k.B[j], T + 1), Lw = pinU ? B + Math.max(k.L[pc] - k.B[pc], 0) : po[i] === 2 ? B : Math.max(k.L[j], B);
         const top = Math.min(L.y, T - 1), bot = Math.max(L.y + L.h, Lw + 1);
         const ys = [top, T, (T + B) / 2, B, B + (Lw - B) / 3, B + (2 * (Lw - B)) / 3, Lw, bot];
         for (let r = 0; r < ROWS; r++) {
@@ -39,14 +49,22 @@ export function setupKeyShapes(env) {
         }
       }
       const mesh = makeMesh(new Float32Array(nv * 2), uv, new Uint16Array(idx));
-      return { nm, L, k, nx, col, rest, mesh, tex: makeTexture(L.img), w: 0, fAbove, closed: !!k.closed };
+      // pj: その列の、開きを読む列（開きの線がある、いちばん近い列）
+      let pj = null;
+      if (PIN && nm === 'under') {
+        pj = new Int16Array(nx + 1); for (let i = 0; i <= nx; i++) pj[i] = clamp(col[i], Math.min(pinA, pinB), Math.max(pinA, pinB));
+      }
+      return { nm, L, k, kT, nx, col, rest, mesh, tex: makeTexture(L.img), w: 0, fAbove, closed: !!k.closed, pj, po };
     };
     const arr = (v) => Float32Array.from(v);
     for (const nm in KE) {
       const L = byName['目キー_' + nm + key];
       if (!L || !KE[nm].T) continue;
-      const k = { T: arr(KE[nm].T), B: arr(KE[nm].B), L: arr(KE[nm].L), closed: KE[nm].closed };
-      K[nm] = mk(nm, L, k, 1);
+      // Tb（実験 53b。keyshape.py eye の --inner-taper）: まつげの帯の絵を動かすときだけ使う、上のふち。目頭の側で、帯と先の、絵の上のふちに沿う。
+      // T は、目頭の端で、白目のすぐ上に決まるので、帯の上半分と先が「T より上 = 形を変えずに運ぶ所」になり、半目で、先だけが、ずれて上へ折れた。
+      // 二重の線・下まつげ・目尻の線・白目・開きの計算は、前と同じ T を使う（見た目を変えない）。Tb の無いモデルでは、前と同じ
+      const k = { T: arr(KE[nm].T), B: arr(KE[nm].B), L: arr(KE[nm].L), closed: KE[nm].closed, Tb: Array.isArray(KE[nm].Tb) && KE[nm].Tb.length === KE[nm].T.length ? arr(KE[nm].Tb) : null };
+      K[nm] = mk(nm, L, k, 1, k.Tb || k.T);
     }
     if (!K.open || !K.closed) return null;
     // under: 下まつげと二重の線。二重の線（帯より上）は、帯の動きの 4 割だけついていく（形は変えない）
@@ -71,8 +89,9 @@ export function setupKeyShapes(env) {
       if (a0 > 1 && cal.every((v, i) => v > 0.03 && v < 0.97 && (i === 0 || v > cal[i - 1] + 0.03))) mid.forEach((e, i) => { e[1] = cal[i]; });
     }
     const T = new Float32Array(n), B = new Float32Array(n), Lw = new Float32Array(n);
+    const TB = Object.keys(K).some((nm) => K[nm].k.Tb) ? new Float32Array(n) : null;      // 今の、帯の絵の上のふち（Tb を、T と同じ重みで混ぜた線。Tb の無いキーは T）
     const ke = { K, under, T, B, Lw, apert: 1 };
-    const add = (k, w) => { if (!w) return; for (let i = 0; i < n; i++) { T[i] += w * k.T[i]; B[i] += w * k.B[i]; Lw[i] += w * k.L[i]; } };
+    const add = (k, w) => { if (!w) return; const kb = k.Tb || k.T; for (let i = 0; i < n; i++) { T[i] += w * k.T[i]; B[i] += w * k.B[i]; Lw[i] += w * k.L[i]; if (TB) TB[i] += w * kb[i]; } };
     // 開き o での、ふつうの目の線と絵の重み（となりの 2 つのキーの間）
     const baseW = (o, f, wt) => {
       let a = base[0], b = base[0], t = 0;
@@ -87,7 +106,10 @@ export function setupKeyShapes(env) {
     // 絵が替わるのは、閉じる直前（閉じた目のキーと、いちばん近い途中のキーの間のまん中）の 1 回だけ。
     // 途中のキーの絵も使うと、入れ替わる所が増えて、止めた値（半目 0.5 など）が、ちょうど入れ替わりの途中に当たり、2 枚が重なって見える
     const pic = (nm) => ((nm === 'o20' || nm === 'o50' || nm === 'o70' || nm === 'wide') && K.open ? 'open' : nm);
-    ke.update = (o, s, tilt, jito, shut) => {
+    // 実験 34: 下まぶたの細め目の 物差し = 開いた目の いちばん高い開き（画素）
+    let HREF = 1; for (let i = 0; i < n; i++) HREF = Math.max(HREF, K.open.k.L[i] - K.open.k.B[i]);
+    // sq: 下まぶたの細め（0〜1。0 なら 前と同じ）。sqo: { lift, curve, upper }（avatar.js の tune の sqLift・sqCurve・sqUpper）
+    ke.update = (o, s, tilt, jito, shut, sq = 0, sqo = null) => {
       o = clamp(o, 0, 1.2); s = has('smileClosed') && has('smileNarrow') ? clamp(s, 0, 1) : 0;
       const o1 = Math.min(o, 1);
       // ふだんの開き（model.keyEyeRest）: 開きの値 1 を、開いた目のキーの REST 倍の開きにする（シートの開いた目が、基準画像より開いて描かれたとき）。
@@ -100,15 +122,31 @@ export function setupKeyShapes(env) {
       baseW(o, 1 - s, wG);
       if (s > 0) { wG.smileClosed = (wG.smileClosed || 0) + s * (1 - o1); wG.smileNarrow = (wG.smileNarrow || 0) + s * o1; }
       if (sh > 0 && wG.closed) { wG.shut = (wG.shut || 0) + wG.closed * sh; wG.closed *= 1 - sh; }
-      T.fill(0); B.fill(0); Lw.fill(0);
+      T.fill(0); B.fill(0); Lw.fill(0); if (TB) TB.fill(0);
       for (const k in wG) if (wG[k]) add(K[k].k, wG[k]);
       const md = sad + gl_ + jt;
       if (md > 0) { add(K.open.k, -md); if (sad) add(K.sad.k, sad); if (gl_) add(K.glare.k, gl_); if (jt) add(K.jito.k, jt); }
-      let ap = 0, ap0 = 0;
+      let ap = 0, ap0 = 0, apL = 0;
       const ko = K.open.k;
+      // 実験 34: 下まぶたの細め目（笑うと、頬に押されて 下まぶたが上がる）。上まつげの絵は 替えずに、下まぶたの線だけを上げる。
+      // 上げる量は、その時の 目の開き（上下のまぶたの間）の割合（閉じると 0 になる。決まった画素で上げると、細めたまま まばたきしたとき、
+      // 下まぶたが 上まぶたを 追い越して、閉じた目が まつげの帯ごと 上に浮く）。開きの高い まん中ほど 多く上げる（curve。下まぶたの線が まっすぐに近づく）。
+      // upper: 上まぶたも 少し下げる（形 2）。sq が 0 なら、何もしない（前と同じ）
+      const sqOn = sq > 1e-4 && sqo, sqL = sqOn ? sqo.lift : 0, sqC = sqOn ? sqo.curve : 0, sqU = sqOn ? sqo.upper : 0;
       for (let i = 0; i < n; i++) {
         if (Lw[i] < B[i]) { const m = (Lw[i] + B[i]) / 2; Lw[i] = B[i] = m; }
         if (T[i] > B[i] - 2) T[i] = B[i] - 2;
+        if (TB && TB[i] > B[i] - 2) TB[i] = B[i] - 2;
+        apL += Lw[i] - B[i];
+        if (sqOn) {
+          const h = Lw[i] - B[i];
+          if (h > 0) {
+            const w = sq * Math.pow(Math.min(h / HREF, 1), sqC);   // 見開いても、上げる割合は 増やさない
+            let dl = w * sqL * h, du = sq * sqU * h;
+            const lim = 0.9 * h; if (dl + du > lim) { const f = lim / (dl + du); dl *= f; du *= f; }
+            Lw[i] -= dl; B[i] += du; T[i] += du; if (TB) TB[i] += du;
+          }
+        }
         ap += Lw[i] - B[i]; ap0 += ko.L[i] - ko.B[i];
         // 白目: 上のふちは、まつげの帯の下のふちと同じだけ、下のふちは、下まぶたの線と同じだけ動かす
         const hgt = Lw[i] - B[i];
@@ -116,6 +154,7 @@ export function setupKeyShapes(env) {
         e.Lt[i] = Math.max(Lw[i] + Math.min(1.5, hgt), e.Ut[i]);
       }
       ke.apert = ap / Math.max(ap0, 1);
+      ke.apertLid = apL / Math.max(ap0, 1);   // 細め目を入れる前の開き（目尻の線の消え方に使う。細めが 0 なら apert と同じ）
       // --- 絵の重み（足して 1）。2 枚の絵を半々に溶かすと、帯から上へ出る毛（絵ごとに位置が違う）が、二重に薄く見える。
       // 線は、なめらかに動かしたまま、**絵は、いつも 1 枚だけ**にして、切り替わる所の短い間（XF）だけ、重ねて入れ替える。
       // 前は、区間の半分で溶かし、傾き・ジト目・笑いは、強さのぶんだけ溶かしていた: 止めた値（表情の 目の開き 1.1、傾き 0.35、笑い 0.7、
@@ -151,25 +190,31 @@ export function setupKeyShapes(env) {
       for (const nm in K) K[nm].w = wI[nm] || 0;
     };
     const place = (q, dy = 0) => {
-      const m = q.mesh, d = m.pos, r = q.rest, k = q.k;
+      const m = q.mesh, d = m.pos, r = q.rest, k = q.k, kT = q.kT, Tn = TB && kT !== k.T ? TB : T;   // 帯の絵で、Tb のあるキーは、Tb どうしで動かす
+      // keyEyeUnderPin: 開きの線が無い列は、目全体の開き具合（いちばん開いている所の、開いた目との比）で、縦に縮める
+      let pinS = 1;
+      if (q.pj) { let a = 0, b = 0; for (let j = 0; j < n; j++) { a = Math.max(a, Lw[j] - B[j]); b = Math.max(b, k.L[j] - k.B[j]); } pinS = (b > 0 ? clamp(a / b, 0, 1.2) : 1) * (K.open ? K.open.w : 1); }   // 自分の絵を持つ形（にらみ・ジト目 …）では、畳む（その形の絵が、自分の目尻を持っている）
       for (let i = 0; i <= q.nx; i++) {
-        const j = q.col[i], Tc = T[j], Bc = B[j];
+        const j = q.col[i], Tc = Tn[j], Bc = B[j];
         // このキーで、目の開きが無い列（閉じた目、目頭・目尻の外）は、今の目が開いていても、開きのぶんを引き伸ばさない
         // （帯の下のふちの 1 行が、開きいっぱいに縦へ伸びて、縞になる）。帯の下は、帯と一緒に動かす
-        const flat = k.L[j] - k.B[j] < 2, Lc = flat ? Bc : Lw[j];
-        const x = e.lashX(r[i * ROWS * 2]);
         const v0 = i * ROWS;
+        const flat = k.L[j] - k.B[j] < 2 || q.po[i] === 2, pc = q.pj ? q.pj[i] : j, pin = !!q.pj && q.po[i] === 1;
+        const Lc = pin ? Bc + (r[(v0 + 6) * 2 + 1] - r[(v0 + 3) * 2 + 1]) * pinS : flat ? Bc : Lw[j];
+        const x = e.lashX(r[i * ROWS * 2]);
         for (let rr = 0; rr < ROWS; rr++) {
           let y;
+          // pin: 帯より上の行は、形を変えずに、帯の下のふちに付ける（帯の絵との重なりを残す）。閉じきる手前で、畳む（絵のいちばん上の行が伸びて、細い線になるのを止める）
+          if (pin && rr < 3) { y = Bc - (r[(v0 + 3) * 2 + 1] - r[(v0 + rr) * 2 + 1]) * Math.min(1, pinS * 5); e.group.apply(x, y + dy, out); d[(v0 + rr) * 2] = out[0]; d[(v0 + rr) * 2 + 1] = out[1]; continue; }
           switch (rr) {
-            case 0: y = r[v0 * 2 + 1] + (Tc - k.T[j]) * q.fAbove; break;
-            case 1: y = k.T[j] + (Tc - k.T[j]) * q.fAbove; break;
-            case 2: y = (k.T[j] + (Tc - k.T[j]) * q.fAbove + Bc) / 2; break;
+            case 0: y = r[v0 * 2 + 1] + (Tc - kT[j]) * q.fAbove; break;
+            case 1: y = kT[j] + (Tc - kT[j]) * q.fAbove; break;
+            case 2: y = (kT[j] + (Tc - kT[j]) * q.fAbove + Bc) / 2; break;
             case 3: y = Bc; break;
             case 4: y = Bc + (Lc - Bc) / 3; break;
             case 5: y = Bc + (2 * (Lc - Bc)) / 3; break;
             case 6: y = Lc; break;
-            default: y = r[(v0 + 7) * 2 + 1] + (Lc - Math.max(k.L[j], Math.max(k.B[j], k.T[j] + 1)));
+            default: y = r[(v0 + 7) * 2 + 1] + (Lc - (pin || q.po[i] === 2 ? r[(v0 + 6) * 2 + 1] : Math.max(k.L[j], Math.max(k.B[j], kT[j] + 1))));
           }
           e.group.apply(x, y + dy, out);
           d[(v0 + rr) * 2] = out[0]; d[(v0 + rr) * 2 + 1] = out[1];
@@ -183,7 +228,8 @@ export function setupKeyShapes(env) {
       if (under) { place(under); drawRaw(under.mesh, under.tex, 1); }
       // 目尻の線と影は、開いた目の形のまま、まつげの帯について動かすだけなので、目が細くなると、白目との境目で、ぎざぎざにずれる。
       // 開きが 9 割を切ったら消しはじめ、6 割で消す（前は 7.5 割〜3 割。半目で、灰色の ぎざぎざ が目尻に残った）
-      const ca = sstep(0.62, 0.92, ke.apert);
+      // 実験 34: 消え方は、上まぶたが下りたぶん（細め目を入れる前の開き）で決める。下まぶたを上げただけで 目尻の線が消えないように
+      const ca = sstep(0.62, 0.92, ke.apertLid ?? ke.apert);
       if (corner && ca > 0.004) { place(corner); drawRaw(corner.mesh, corner.tex, ca); }
     };
     // まつげ（キーの絵を、重みで加算する。makeLayer の中で呼ぶ）
@@ -198,6 +244,9 @@ export function setupKeyShapes(env) {
     const KM = model.keyMouth;
     if (!KM) return null;
     const K = {}, names = [];
+    const KM_ADJ = Object.assign({}, model.keyMouthAdjust || {});
+    { const u = new URLSearchParams(location.search).get('kmAdj');   // ためし: kmAdj=round:0,-14,0.85;u:0,-30,0.9（dx,dy,s）
+      if (u !== null) { for (const nm in KM_ADJ) delete KM_ADJ[nm]; for (const part of u.split(/[;~]/)) { const m = part.split(':'); if (m.length === 2) { const v = m[1].split(',').map(Number); KM_ADJ[m[0]] = { dx: v[0] || 0, dy: v[1] || 0, s: v[2] || 1 }; } } } }
     for (const nm in KM.keys) {
       const L = byName['口キー_' + nm], k = KM.keys[nm];
       if (!L) continue;
@@ -217,7 +266,17 @@ export function setupKeyShapes(env) {
           if (c < cols - 1 && r < MR - 1) idx.push(v, v + MR, v + 1, v + 1, v + MR, v + MR + 1);
         }
       }
-      K[nm] = { nm, L, xa: k.xa, xb: k.xb, U, Lo, N, open: !!k.open, cols, uu, mesh: makeMesh(new Float32Array(nv * 2), uv, new Uint16Array(idx)), tex: makeTexture(L.img), wg: 0, wi: 0 };
+      // 実験 22: キーごとの 位置と大きさの直し（model.keyMouthAdjust = { 名前: { dx, dy, s } }。絵は そのまま、置く場所と 大きさだけ 変える。書かなければ 前と同じ）
+      const adj = KM_ADJ[nm];
+      let kxa = k.xa, kxb = k.xb;
+      if (adj) {
+        const s = adj.s || 1, mx = (k.xa + k.xb) / 2; let lo = Infinity, hi = -Infinity;
+        for (let i = 0; i < N; i++) { lo = Math.min(lo, U[i]); hi = Math.max(hi, Lo[i]); }
+        const my = (lo + hi) / 2;
+        kxa = mx + (k.xa - mx) * s + (adj.dx || 0); kxb = mx + (k.xb - mx) * s + (adj.dx || 0);
+        for (let i = 0; i < N; i++) { U[i] = my + (U[i] - my) * s + (adj.dy || 0); Lo[i] = my + (Lo[i] - my) * s + (adj.dy || 0); }
+      }
+      K[nm] = { nm, L, xa: kxa, xb: kxb, U, Lo, N, open: !!k.open, cols, uu, mesh: makeMesh(new Float32Array(nv * 2), uv, new Uint16Array(idx)), tex: makeTexture(L.img), wg: 0, wi: 0 };
       names.push(nm);
     }
     if (!K.closed) return null;
@@ -273,14 +332,42 @@ export function setupKeyShapes(env) {
         if (sp > 0) for (const nm of names) { const q = K[nm]; if (q.open && q.wi > 0) q.wi = so * Math.pow(q.wi, SHARP) / sp; }
       }
     };
+    // 口の横曲げ（km.skew。− 画面左 / + 画面右。avatar.js の mouthSkew）: 口を、片側へ寄せて傾ける。寄せた側の口角が上がり、反対側は少し詰まる。
+    // 回す中心は、閉じた口のまん中の線の高さ。大きさは、閉じた口の幅の半分（HW0）を基準にする。model.json の mouthSkew で、キャラごとに変えられる。
+    // 値 1 で、傾き 6 度・寄せ 0.18・口角の上がり 0.06・反対側の詰まり 7%（これより強いと、口が曲がりすぎて見えた。動かして見て決めた上限）。
+    // 得意な側（side）: 口の絵が、もともと片側へ傾いているキャラは、その側へ曲げると自然で、逆へ曲げると、同じ量でも曲がりすぎに見える
+    // （チワ: 開いた口は、どれも右の口角が 7〜11 画素 高く、牙も右）。開いた口のキーの、左右の口角の高さの差から、得意な側を決め、
+    // 逆の側は weak 倍に弱める。差が小さいキャラは、左右とも同じ
+    const SKW = Object.assign({ ang: 6, shift: 0.18, lift: 0.06, narrow: 0.072, weak: 0.5 }, model.mouthSkew || {});
+    const HW0 = Math.max((K.closed.xb - K.closed.xa) / 2, 1);
+    let MY0 = 0; for (let i = 0; i < N; i++) MY0 += (K.closed.U[i] + K.closed.Lo[i]) / 2; MY0 /= N;
+    if (typeof SKW.side !== 'number') {
+      let dsum = 0, dn = 0;
+      for (const nm of names) {
+        const q = K[nm]; if (!q.open) continue;
+        const e = Math.max(1, Math.floor(q.N / 12)); let yl = 0, yr = 0;
+        for (let i = 0; i < e; i++) { yl += (q.U[i] + q.Lo[i]) / 2; yr += (q.U[q.N - 1 - i] + q.Lo[q.N - 1 - i]) / 2; }
+        dsum += (yl - yr) / e; dn++;
+      }
+      const bias = dn ? dsum / dn : 0;             // ＋なら、右の口角が高い
+      SKW.side = Math.abs(bias) > 2.5 ? Math.sign(bias) : 0;
+    }
+    km.skewSide = SKW.side;
     const place = (q) => {
       const m = q.mesh, d = m.pos;
+      const s0 = clamp(km.skew || 0, -1, 1), sg = s0 < 0 ? -1 : 1, s = s0 * (SKW.side && sg !== SKW.side ? SKW.weak : 1), as = Math.abs(s), cxm = (cur.xa + cur.xb) / 2;
+      const ang = -s * SKW.ang * Math.PI / 180, ca = Math.cos(ang), sa = Math.sin(ang);
       for (let c = 0; c < q.cols; c++) {
         const u = clamp(q.uu[c], 0, 1), f = u * (N - 1), i0 = Math.min(Math.floor(f), N - 2), t = f - i0;
         const x = q.uu[c] < 0 ? cur.xa - PADX : q.uu[c] > 1 ? cur.xb + PADX : cur.xa + (cur.xb - cur.xa) * u;
         const Uy = lerp(cur.U[i0], cur.U[i0 + 1], t), Ly = Math.max(lerp(cur.Lo[i0], cur.Lo[i0 + 1], t), Uy + 1), sw = Math.min(STROKE, (Ly - Uy) / 2);
         const ys = [Uy - PADY, Uy, Uy + sw, (Uy + Ly) / 2, Ly - sw, Ly, Ly + PADY];
+        const ux = (x - cxm) / HW0, near = clamp(ux * sg, 0, 1.3), far = clamp(-ux * sg, 0, 1);
         for (let r = 0; r < MR; r++) {
+          if (as > 1e-4) {
+            const lx = (x - cxm) * (1 - SKW.narrow * as * far), ly = ys[r] - MY0 - SKW.lift * as * HW0 * near * near;
+            group.apply(cxm + lx * ca - ly * sa + s * SKW.shift * HW0, MY0 + lx * sa + ly * ca, out);
+          } else
           group.apply(x, ys[r], out);
           const v = c * MR + r;
           d[v * 2] = out[0]; d[v * 2 + 1] = out[1];

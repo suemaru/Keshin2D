@@ -1,6 +1,6 @@
 # Keshin2D
 
-<p align="center"><a href="README.md">日本語</a> | <strong>English</strong></p>
+<p align="center"><a href="README.md">日本語</a> | <strong>English</strong> | <a href="README.zh-CN.md">简体中文</a></p>
 
 <p align="center"><strong>A 2D avatar that runs in your browser, with tools to build your own model from one character picture.</strong></p>
 
@@ -14,14 +14,16 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/demo.webp" width="640" alt="The two bundled models, kurage02 and chiwa, playing the scripted idle act">
+  <img src="docs/images/demo.webp" width="480" alt="A character built from one picture turning toward the mouse pointer, changing expressions and playing an act">
 </p>
+
+<p align="center"><sub>A model built from a single character picture with the tools and the workflow in this repository, driven with the mouse (this model is not bundled).</sub></p>
 
 Keshin2D ("keshin", 化身, is the Japanese word for avatar) deforms a character's layered artwork with WebGL2 meshes every frame: head turn, gaze, blinks, expressions, mouth shapes, and hair and accessory physics. No dedicated modeling software is needed. All you need to run it is Python and a browser.
 
-Two models are bundled. One of them, chiwa, was built end to end from a single character picture with the tools and the workflow in this repository.
+Two models are bundled. One of them, chiwa, was built end to end from a single character picture with the tools and the workflow in this repository. Both can make hand gestures, play acts, and turn into a chibi form with one button.
 
-**▶ Try it in the browser: <https://rotejin.github.io/Keshin2D/>** (no install; switch between the two models with the selector at the top of the panel)
+**▶ Try it in the browser: <https://rotejin.github.io/Keshin2D/>** (no install; switch models with the selector at the top of the panel)
 
 The control panel and the character-building documents are in Japanese. This page explains what the controls do.
 
@@ -60,9 +62,12 @@ The window that opened (the black console) is a small local server. To stop it, 
 ## What it does
 
 - **Three ways to drive it**: the mouse (the character looks at the pointer), a webcam (follows your face) and a scripted idle act
-- **22 expressions** and microphone lip sync (the mouth shape follows the vowel you say)
-- **Hair and accessory physics** (hair locks, ribbons, earrings, an ahoge and so on), with adjustable strength
-- A transparent output for an **OBS** browser source
+- **26 expressions** and microphone lip sync (the mouth shape follows the vowel you say)
+- **Six acts** (a close-up, a smug pose, a peek from below, bawling, astonished, furious): one button or key plays a short staged performance
+- **13 hand gestures** (wave, peace sign, finger heart and more), and singing with a microphone in hand
+- **A chibi form** for both bundled models (press again to change back)
+- **Hair and accessory physics** (hair locks, ribbons, earrings, an ahoge and so on), with adjustable strength. The **hair color** can be changed too
+- A transparent output for an **OBS** browser source, and **cues**: another page or tool can trigger hands, acts and expressions on the screen you are streaming
 - **A new character from one picture**, using image generation and the bundled tools ([Make your own character](#make-your-own-character))
 - Webcam frames and microphone audio are processed inside the browser only. Nothing is uploaded
 
@@ -70,15 +75,18 @@ The window that opened (the black console) is a small local server. To stop it, 
 
 | kurage02 (クラゲちゃん) | chiwa (チワちゃん) |
 | --- | --- |
-| <img src="docs/images/kurage02.jpg" alt="Expressions and head turns of kurage02" width="380"> | <img src="docs/images/chiwa.jpg" alt="Expressions and head turns of chiwa" width="380"> |
+| <img src="docs/images/kurage02.jpg" alt="Expressions, a head turn, a hand gesture and an act of kurage02" width="380"> | <img src="docs/images/chiwa.jpg" alt="Expressions, a head turn, a hand gesture and an act of chiwa" width="380"> |
 | Opens first. The jellyfish hat, the hair ornament and the chest ribbon swing | The ahoge and the earrings swing |
 | `models/kurage02/` | `models/chiwa/` |
+| Chibi form: `models/chibi_kurage/` | Chibi form: `models/chibi/` |
 
-`partsgen/chars/` holds each model's settings (`char.json`), the prompts given to the image generator (`prompts/`) and the notes from building or reviewing it (`NOTES.md`, Japanese).
+<p align="center"><img src="docs/images/chibi.jpg" alt="The chibi forms of kurage02 and chiwa" width="560"></p>
+
+`partsgen/chars/` holds, for each bundled model (the chibi forms included), its settings (`char.json`), the prompts given to the image generator (`prompts/`) and the notes from building or reviewing it (`NOTES.md`, Japanese).
 
 The tools and the workflow were also fixed along the way while chiwa was being built (notes: [partsgen/chars/chiwa/NOTES.md](partsgen/chars/chiwa/NOTES.md)).
 
-Both bundled models are under the same MIT License as the code ([License](#license)).
+All bundled models, including the two chibi forms and the hand artwork in `hands/`, are under the same MIT License as the code ([License](#license)).
 
 ## Controls
 
@@ -88,13 +96,16 @@ The panel on the left has three levels. For everyday use you only need the top o
 
 | Control (label in the panel) | What it does |
 |---|---|
-| Model selector (top) | Switches models: the two bundled ones and any you made |
+| Model selector (top) | Switches models: the bundled ones and any you made |
 | 動かし方 (drive mode) | マウス = follow the mouse, カメラ = follow your face with a webcam, おまかせ = repeat a scripted act of about 14 seconds. Pressing マウス also resets the expression |
-| マイクで口パク (mic lip sync) | Moves the mouth with your voice; the shape follows the vowel. The bar on the right shows the volume |
+| マイクで口パク (mic lip sync) | Moves the mouth with your voice; the shape follows the vowel. The bar on the right shows the volume. If the bar barely moves when you talk and the mouth opens too little, raise マイクの感度 (mic sensitivity) just below |
 | 音声ファイル (audio file) | Choose a file such as a WAV and click 再生 (Play). The audio plays aloud and the mouth follows the voice. For audio on the same server, specify `?wav=narration.wav` (or `?audio=narration.wav`) and click Play |
 | Video export | `node tools/render_talk.mjs <model> <script.json> <output folder>` renders the character talking along audio files, frame by frame, as transparent PNGs (headless; see the comment at the top of the file for the script format) |
 | 口パクデモ (lip sync demo) | Shows a talking mouth without sound |
-| 表情 (expressions) | 22 including neutral. The 8 most used are on top and on the number keys 1–8; the rest are under ほかの表情 |
+| 表情 (expressions) | 26 including neutral. The 8 most used are on top and on the number keys 1–8; the rest are under ほかの表情 |
+| 手 (hands) | 13 gestures, grouped as both hands, left hand, right hand and no hands, plus マイクで歌う (sing with a microphone). The key written on each button works too. While singing, the space bar sets the beat. Right after opening, the buttons stay dimmed while the hand artwork loads |
+| 演技 (acts) | ガチ恋距離 (close-up), ドヤ (smug), ひょこっ (peek), 大泣き (bawling), 仰天 (astonished) and 激怒 (furious). The button, or the key written on it (L, D, K, N, E, A), plays a short staged performance |
+| 変身 (transform) | ちびキャラに変身 (the O key) turns the character into its chibi form; press again to change back. If you press it before the chibi has finished loading, the button shows 準備中… 40% (preparing) and the change happens as soon as it is ready. In chibi form only acts and expressions are available (no hands, no microphone) |
 | 背景 (background) | Light, dark, white, green (chroma key) or transparent |
 | Placement | Drag to move, scroll to resize, double-click to reset |
 | 隠す (hide) | Hides the panel (the H key toggles it). Move the mouse to get the ☰ button at the top left back |
@@ -107,6 +118,7 @@ The panel on the left has three levels. For everyday use you only need the top o
 |---|---|
 | 動きの好み (motion) | Hair and accessory sway, body motion (breathing and sway) and the eye bounce, as a percentage of the model's default. おちついた / ふつう / 元気 (calm / normal / lively) set all three at once. Changing a value makes the head shake once to show the result |
 | 飾りごとに決める (per accessory) | Sets each accessory of the model (ribbons, chains, earrings and so on) separately. The list depends on the model |
+| 髪の色 (hair color) | Changes the color of the hair (and the eyebrows) with swatches, sliders or a color picker. Line colors stay as they are. もとの色 (original) restores it |
 | 向きの上限 (turn limits) | The nine direction buttons hold the head at the limit in that direction, so you can adjust the left/right, up, down and tilt limits while looking at it |
 | マイクの口パク (mic lip sync) | Mouth size, noise gate and voice pitch. If the mouth shapes do not match your voice, use 声を覚えさせる (teach your voice), which walks you through the five vowels |
 | 母音の口の大きさ (vowel shapes) | Pressing a vowel holds that mouth shape, so you can set its opening, width and height |
@@ -131,6 +143,16 @@ http://127.0.0.1:8770/index.html?model=kurage02&ui=0&bg=transparent
 **It has not been tested inside OBS yet**, including whether mouse following, the webcam and the microphone work inside an OBS browser source.
 If it does not work, you can open it in a normal browser with `bg=green`, capture that window and key out the green.
 
+### Driving it with cues
+
+A screen opened with `cue=1` in its URL plays hands, acts and expressions when a cue is sent to the local server. This lets another browser or a button tool drive the screen you are streaming (an OBS browser source, for example).
+
+- **The remote page**: open `http://127.0.0.1:8770/remote.html` and press the buttons.
+- **By URL**: open `http://127.0.0.1:8770/cue?c=hand:wave` (the reply is `ok <number of screens reached>`). Cues are `hand:<name>`, `act:<name>`, `expr:<expression name>`, `chibi:toggle` (transform) and `sing:toggle` (sing with a microphone); the hand and act names are listed in `remote.html`.
+- **From a phone**: start with `start.bat --lan` (`./start.sh --lan`) to open the remote page from a phone. **This makes the contents of this folder visible to the whole local network. Use it on your home network only.**
+
+Cues work only when started with `start.bat`, `start.sh` or `python tools/serve.py` (not on static hosting such as GitHub Pages). Only screens opened with `cue=1` react to them.
+
 ### URL parameters
 
 Add them after `index.html?`, joined with `&`.
@@ -145,6 +167,10 @@ Add them after `index.html?`, joined with `&`.
 | `exp` | `exp=笑顔` | An expression, by its Japanese name; the model is held in it |
 | `yaw`, `pitch`, `roll` | `yaw=20` | Head turn, nod and tilt in degrees; the model is held there |
 | `cx`, `cy`, `zoom` | `zoom=2&cy=800` | View centre and size (the saved placement is then ignored) |
+| `cue` | `cue=1` | React to cues (see "Driving it with cues" above) |
+| `chibi` | `chibi=1` | Start in chibi form (for models that can transform) |
+| `twin` | `twin=0` | Turn the transformation off (the chibi model is not loaded) |
+| `hands` | `hands=0` | Turn the hands off (the hand artwork is not loaded) |
 
 The sliders under キャラを作る人向け can also be set by name (for example `yawMax=25`; the names are in `PARAMS` and `TUNE` in `js/avatar.js`). `set=`, which carries all tuning values, is produced by the OBS URL button.
 
@@ -179,6 +205,8 @@ Everything below except this page is in Japanese.
 | The prompt to give the agent | [partsgen/MASTER_PROMPT.md](partsgen/MASTER_PROMPT.md) |
 | The whole workflow (stages 0–8, settings, pitfalls) | [partsgen/WORKFLOW.md](partsgen/WORKFLOW.md) |
 | Quality bar, how to check, failures and fixes | [partsgen/KNOWHOW.md](partsgen/KNOWHOW.md) |
+| Adding everyday motion, acts, hands and the chibi transformation to a finished character | [partsgen/GIMMICKS.md](partsgen/GIMMICKS.md) |
+| Asking an agent in plain words for a new expression, hand gesture or act (prompt) | [partsgen/GIMMICK_PROMPT.md](partsgen/GIMMICK_PROMPT.md) |
 | A worked example from one picture (chiwa) | [partsgen/chars/chiwa/NOTES.md](partsgen/chars/chiwa/NOTES.md) |
 | Rules for coding agents | [AGENTS.md](AGENTS.md) |
 | Change history | [CHANGELOG.md](CHANGELOG.md) |
@@ -191,13 +219,18 @@ Folder layout:
 |---|---|
 | `index.html`, `js/avatar.js` | The viewer and the engine |
 | `js/keyshape.js` | Drives the eyes and the mouth by deforming drawn key shapes |
-| `js/lipsync.js` | Microphone lip sync (volume and vowels) |
-| `models/<name>/` | A model (`model.json` and `parts/*.png`). `kurage02` and `chiwa` are bundled |
+| `js/lipsync.js`, `js/liplook.js` | Microphone lip sync (volume and vowels, and how the mouth shape is picked) |
+| `js/hands.js`, `hands/<name>/` | Hand gestures and their artwork (bundled for `kurage02` and `chiwa`) |
+| `js/twin.js` | The chibi transformation |
+| `js/toon.js` | Small cartoon marks that go with expressions (sweat drops, anger marks and so on). They appear when カートゥーン度 (cartoon level) under キャラを作る人向け is raised; the default is 0, which shows none |
+| `js/clip.js` | Plays a video inside an act (only for models with `clips/<name>/clips.json`; the bundled models do not use it) |
+| `remote.html` | The remote page for cues |
+| `models/<name>/` | A model (`model.json` and `parts/*.png`). `kurage02` and `chiwa` are bundled, with their chibi forms `chibi_kurage` and `chibi` |
 | `models/index.json` | The list for the model selector (`tools/serve.py` adds your own models automatically) |
 | `tools/serve.py` | The local server used by `start.bat` and `start.sh` |
 | `tools/check_repo.py` | Checks that the repository is complete and consistent |
 | `vendor/mediapipe/` | Webcam face tracking (MediaPipe Tasks Vision 0.10.14 and the Face Landmarker model, with checksums in `SHASUMS256.txt`) |
-| `partsgen/` | Tools and documents for building a new character; `partsgen/chars/` holds the settings, prompts and notes of the two bundled models |
+| `partsgen/` | Tools and documents for building a new character; `partsgen/chars/` holds the settings, prompts and notes of the bundled models |
 | `docs/images/` | Pictures used on this page |
 
 It also runs from static hosting such as GitHub Pages, without the server. In that case the selector shows the models listed in `models/index.json`.
@@ -214,6 +247,7 @@ Python is missing or too old. Install it from <https://www.python.org/downloads/
 
 ### Nothing appears, or it stays at "画像を読み込み中…" (loading images)
 
+- The first time, the artwork has to load (about 11 MB per bundled model). If the count in "画像を読み込み中… 57 / 123" keeps going up, it is still loading. On a slow connection this can take tens of seconds.
 - Check that you did not open `index.html` directly (the address would start with `file:///`). Start it with `start.bat`, `start.sh` or `python tools/serve.py`.
 - Closing the black console window stops the server. Keep it open.
 - If the line under 動かし方 says "WebGL2 が使えません" (WebGL2 is not available), your browser does not support it. Use Google Chrome or Microsoft Edge.
@@ -224,7 +258,7 @@ Pressing カメラ makes the browser ask for permission to use the camera. If yo
 
 ### The mouth does not move with the microphone
 
-Turning on マイクで口パク makes the browser ask for permission to use the microphone. If the volume bar moves but the mouth barely does, raise the size under 好みに合わせる → マイクの口パク. If the shapes do not match your voice, use 声を覚えさせる in the same place.
+Turning on マイクで口パク makes the browser ask for permission to use the microphone. If the volume bar barely moves when you talk and the mouth opens too little, raise マイクの感度 (mic sensitivity) just below it (aim for the bar reaching the end when you talk). If the bar moves well but the mouth barely does, raise the size under 好みに合わせる → マイクの口パク. If the shapes do not match your voice, use 声を覚えさせる in the same place.
 
 ### The motion went wrong, or I want my tuning reset
 
@@ -258,6 +292,7 @@ For anything else, contact the author on X: [@rotejin](https://x.com/rotejin).
 - **Webcam**: face tracking uses MediaPipe (by Google). It is bundled in `vendor/mediapipe/`, so it works without an internet connection. Camera frames are used only inside the browser and are never recorded or uploaded.
 - **Microphone**: only the volume and the vowel are detected, inside the browser. Audio is never recorded or uploaded.
 - The viewer makes no outside network connections. Tuning values and the placement are saved in your browser.
+- Only when you use cues (`cue=1`), the screen keeps a connection open to the local server on your own computer (`127.0.0.1`). This does not leave your computer either (when started with `--lan`, the contents of this folder and the cue endpoint can be reached from the same local network).
 
 ## Known issues
 
@@ -272,7 +307,7 @@ For anything else, contact the author on X: [@rotejin](https://x.com/rotejin).
 
 ## License
 
-- [MIT License](LICENSE). The code (`js/`, `tools/`, `partsgen/` and the rest), the bundled models `kurage02` and `chiwa` (the images and `model.json` under `models/`) and the pictures in `docs/images/` are all MIT. Only the MediaPipe files bundled in `vendor/mediapipe/` are Apache License 2.0. You may use a bundled model as your own avatar, modify it, and use it in streams or commercially, under the MIT terms (keep the copyright notice and the license text).
+- [MIT License](LICENSE). The code (`js/`, `tools/`, `partsgen/` and the rest), the bundled models `kurage02`, `chiwa`, `chibi` and `chibi_kurage` (the images and `model.json` under `models/`), the hand artwork in `hands/` and the pictures in `docs/images/` are all MIT. Only the MediaPipe files bundled in `vendor/mediapipe/` are Apache License 2.0. You may use a bundled model as your own avatar, modify it, and use it in streams or commercially, under the MIT terms (keep the copyright notice and the license text).
 - Third-party notices: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
 
 A character you build from your own picture is yours (subject to the rights in your source picture and the terms of the image generator you used).

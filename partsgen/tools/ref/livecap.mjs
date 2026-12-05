@@ -11,7 +11,10 @@
 //   ["glide", x, y, 秒]       今の位置から、そこへ、その秒数でなめらかに動かす
 //   ["key", "3"]              キーを押す（数字キー = 上に並んだ表情）
 //   ["eval", "式"]            ページの中で式を実行する
+//   ["mic"]                   マイクの口パクを入れる（--audio と一緒に使う。入れた瞬間に、声のファイルの頭から流れる）
 //   ["end"]                   録り終わり
+// --audio <wav>: 声のファイルを、Chrome のマイクの代わりに流す（実験 33。1 回だけ流して、終わったら無音。16 bit の WAV で確かめた）。
+//   声は録画に入らない（見比べの動画に声を重ねるのは livepanels.py の --audio）
 // 名前で選べる台本: mouse（左右・斜め・円）、expr（表情の切り替え）、talk（口パクデモ。--q "talkdemo=1" を付ける）、idle（待機）
 //
 // 出力: <出力フォルダ>/f00000.jpg …（撮った絵）と frames.json（コマごとの、録りはじめからの秒）
@@ -28,7 +31,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(n); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
 const flag = (n) => { const i = args.indexOf(n); if (i < 0) return false; args.splice(i, 1); return true; };
-const extraQ = opt('--q', ''), SIZE = +opt('--size', 900), FPS = +opt('--fps', 30), PROBE = flag('--probe');
+const extraQ = opt('--q', ''), SIZE = +opt('--size', 900), FPS = +opt('--fps', 30), PROBE = flag('--probe'), AUDIO = opt('--audio', '');
+const AUDIO_FLAGS = AUDIO ? ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--use-file-for-fake-audio-capture=' + path.resolve(AUDIO) + '%noloop', '--autoplay-policy=no-user-gesture-required'] : [];
 const [model = 'kurage02', outDir, scriptArg = 'mouse'] = args;
 if (!outDir) { console.log('使い方: livecap.mjs <モデル名> <出力フォルダ> <台本>'); process.exit(1); }
 if (!CHROME) { console.log('NG Chrome / Edge が見つかりません'); process.exit(1); }
@@ -56,7 +60,7 @@ const server = createServer(async (req, res) => {
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const port = server.address().port;
 
-const chrome = spawn(CHROME, ['--headless=new', ...CHROME_FLAGS, ...RENDER_FLAGS, '--hide-scrollbars', `--window-size=${SIZE},${SIZE}`,
+const chrome = spawn(CHROME, ['--headless=new', ...CHROME_FLAGS, ...RENDER_FLAGS, ...AUDIO_FLAGS, '--hide-scrollbars', `--window-size=${SIZE},${SIZE}`,
   '--remote-debugging-port=0', '--user-data-dir=' + profDir('livecap'), 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
 let ws = null, browserWs = '';
 const finish = async (code) => { try { if (ws) ws.close(); } catch (e) { /* 閉じられなくてもよい */ } server.close(); await closeChrome(chrome, browserWs); process.exit(code); };
@@ -126,6 +130,7 @@ try {
     if (kind === 'move') { cur = [v[0], v[1]]; await mm(...cur); }
     if (kind === 'key') await key(String(v[0]));
     if (kind === 'eval') await ev(v[0]);
+    if (kind === 'mic') await ev("(()=>{const m=document.querySelector('#mic');if(m&&!m.checked){m.checked=true;m.dispatchEvent(new Event('change'));}return 1})()");
     if (kind === 'glide' || kind === 'circle') {
       const dur = kind === 'glide' ? v[2] : v[0], a = cur.slice(), ts = performance.now();
       for (;;) {

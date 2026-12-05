@@ -156,6 +156,10 @@ try {
   for (let i = 0; i < exprs.length; i++) if (await press(`document.querySelectorAll('#exprs button')[${i}]`, 220)) { pressed++; if (await exprOn() === exprs[i]) selected++; }
   await sleep(500); await shot('7_last_expr');
   say(pressed === exprs.length && selected === exprs.length && exprs.length > 0, `表情のボタンを全部押せて、押した表情が選ばれる（${selected} / ${exprs.length} 個: ${exprs.join('・')}）`);
+  { // 「演技」の行: ボタンが 出ていて、押すと 演技が 始まる（キーで 出るだけでは、画面に ボタンが 無くても 気づけない）
+    const acts = JSON.parse(await ev(`JSON.stringify([...document.querySelectorAll('#acts button')].map((b) => b.dataset.act))`) || '[]');
+    const want = JSON.parse(await ev(`JSON.stringify(['yami', 'doya', 'hyoko'].concat(window.__modelFaceExprs && window.__modelFaceExprs['大泣き'] ? ['naki'] : [], window.__modelFaceExprs && (window.__modelFaceExprs['仰天'] || {}).irisK ? ['gyoten'] : [], window.__modelFaceExprs && window.__modelFaceExprs['激怒_怒鳴る'] ? ['gekido'] : []))`) || '[]');
+    say(want.every((k) => acts.includes(k)), `「演技」の行に、ボタンが そろっている（${acts.join('・') || '無い'}。要る物: ${want.join('・')}）`);  }
   await press(`document.querySelectorAll('#exprs button')[0]`);
   await press(q1('#exprtoggle'));
   // 動かし方（カメラは、あとで別に確かめる）
@@ -201,6 +205,22 @@ try {
   await shot('10b_preview');
   say(yaw0 < 6 && yawMax > 12, `まとめボタンを押すと、ためしに顔を振って見せる（顔の左右 ${yaw0.toFixed(1)} → 最大 ${yawMax.toFixed(1)}）`);
   await sleep(1500); await press(byText('#presets button', 'ふつう')); await sleep(2600);
+  { // 髪の色（実験 27）: 色見本を 押すと 色合いが 変わり、「もとの色」で 戻る。画面の 髪の所の 色も 変わる（絵の画素で 見る）
+    const hasHair = await ev(`!!document.querySelector('#haircolors')`);
+    if (hasHair) {
+      const pix = () => ev(`(() => { const c = document.querySelector('#view'), g = c.getContext('webgl2'); const p = new Uint8Array(4); window.__hairPix = null;
+        return new Promise((r) => requestAnimationFrame(() => { g.readPixels(Math.round(c.width * 0.5), Math.round(c.height * 0.78), 1, 1, g.RGBA, g.UNSIGNED_BYTE, p); r([p[0], p[1], p[2]]); })); })()`);
+      const h0 = (await ev('window.__state()')).hair;
+      await press(`document.querySelector('#haircolors button[data-hair="#3f72d8"]')`, 500);
+      const h1 = (await ev('window.__state()')).hair; await shot('10c_hair_blue');
+      const moved = await dragSlider(labelOf('#p_hair', /色合い/), 1);
+      const h2 = (await ev('window.__state()')).hair;
+      await press(`document.querySelector('#haircolors button[data-hair="orig"]')`, 500);
+      const h3 = (await ev('window.__state()')).hair;
+      say((Math.abs(h1.hue - h0.hue) > 20 || Math.abs(h1.sat - h0.sat) > 0.2 || Math.abs(h1.val - h0.val) > 0.2) && h2.hue !== h1.hue && h3.hue === h0.hue && h3.sat === h0.sat && h3.val === h0.val,
+        `「髪の色」の 色見本と スライダーで 色が 変わり、「もとの色」で 戻る（色合い ${h0.hue} → 青 ${Math.round(h1.hue)} → つまみ ${moved} → ${h3.hue}。測った 地の色 ${h0.base ? h0.base.map((v) => Math.round(v)).join(',') : '無し'}）`);
+    }
+  }
   const swayV = await dragSlider(labelOf('#p_feel', '/髪と飾りの揺れ/'), 0);
   say(!!swayV && /^0（0%）/.test(swayV), `「髪と飾りの揺れ」を、いちばん左まで動かせる（${swayV}）`);
   await press(byText('#presets button', 'ふつう'));
@@ -256,6 +276,26 @@ try {
   const fr2 = await frames(1000);
   say(opened === inner.length && fr2 > 10, `中の項目 ${inner.length} 個（${inner.join('・')}）を全部開き、スライダー ${sliders} 本を動かしても、画面が動き続ける（1 秒で ${fr2} フレーム。「好みに合わせる」に見えているスライダーは ${nprefs} 本）`);
   await press(q1('#modes button[data-mode="mouse"]'), 300);   // 手で動かすスライダーを触ったので、マウスへ戻す
+  { // 実験 38: 「瞳の立体感」の つまみ 2 本が 出ていて、値が モデルの 初期値（tune.iris3dIn・iris3dHl。書いていなければ 0）。絵（瞳3D地・瞳3D光）の 無い モデルでは 効かない
+    const mj = JSON.parse(await readFile(path.join(ROOT, 'models', model, 'model.json'), 'utf8'));
+    const want = [mj.tune?.iris3dIn ?? 0, mj.tune?.iris3dHl ?? 0], has3d = (mj.layers || []).some((L) => L.name.startsWith('瞳3D'));
+    const got = JSON.parse(await ev(`JSON.stringify([...document.querySelectorAll('#author label.sl')].filter((l) => l.getClientRects().length && /^\\s*瞳の立体感/.test(l.firstElementChild ? l.firstElementChild.textContent : '')).map((l) => +l.querySelector('input[type=range]').value))`) || '[]');
+    say(got.length === 2 && got.every((v, i) => Math.abs(v - want[i]) < 1e-6), `「瞳の立体感」の つまみ 2 本が 出ていて、値が モデルの 初期値（${got.join('・') || '無い'}。初期値 ${want.join('・')}${has3d ? '' : '。このモデルには 絵が 無いので 効かない'}）`);
+  }
+  { // 演技の顔（表情のボタンには 出していない。大泣き・仰天）を、「表情を作る・直す」で 選べて、その顔の値を 書き出せる
+    const wantF = JSON.parse(await ev(`JSON.stringify(['大泣き', '仰天', '激怒', '激怒_怒鳴る'].filter((n) => window.__modelFaceExprs && window.__modelFaceExprs[n] && !window.__modelFaceExprs[n].eyes))`) || '[]');
+    let got = 0;
+    for (const n of wantF) {
+      if (!await press(`document.querySelector('#exprEditFaces button[data-face="${n}"]')`, 500)) continue;
+      const now = await ev(`window.__state().expr`);
+      await press(q1('#exprEditOut'), 300);
+      let o = null; try { o = JSON.parse(await ev(`${q1('.sec[data-sec="exprEdit"] textarea')}?.value || 'null'`)); } catch (e) { /* 下で NG になる */ }
+      if (now === n && o && o[n] && o[n].hide === true) got++;
+    }
+    if (wantF.length) { await ev(`${q1('#exprEditFaces')}?.scrollIntoView({ block: 'start' })`); await sleep(400); await shot('14b_edit_faces'); }
+    say(got === wantF.length, `「表情を作る・直す」で、演技の顔を 選べて、値を 書き出せる（${got} / ${wantF.length} 個: ${wantF.join('・') || '無し'}）`);
+    await ev(`document.querySelector('#exprs button')?.click()`); await sleep(300);   // 通常へ 戻す
+  }
   // 「今の調整値を書き出す」: 「おまかせ」で動いている最中に押しても、口の形・口の幅は、モデルの初期値のまま
   // （前は、ほほえみの途中の値を拾い、それを char.json に入れると、閉じた口の初期の形が変わった）
   const pdef = await ev(`fetch('models/${model}/model.json').then((r) => r.json()).then((m) => [(m.params || {}).mouthForm ?? 0, (m.params || {}).mouthWidth ?? 1])`);
@@ -265,6 +305,8 @@ try {
   let exp = null; try { exp = JSON.parse(await ev(`${q1('.sec[data-sec="export"] textarea')}?.value || 'null'`)); } catch (e) { /* 下で NG になる */ }
   await press(q1('#modes button[data-mode="mouse"]'), 500);
   say(!!exp && !!exp.tune && exp.params?.mouthForm === pdef[0] && exp.params?.mouthWidth === pdef[1], `「今の調整値を書き出す」は、「おまかせ」の最中に押しても、口の形・口の幅が初期値のまま（${exp ? JSON.stringify(exp.params) : '書き出しが読めない'}。初期値 ${pdef.join('・')}）`);
+  { const need = ['eyeR', 'eyeL', 'gazeX', 'gazeY', 'browY', 'irisSize', 'eyeTilt', 'cheek'], skip = ['yaw', 'pitch', 'roll', 'bodyX', 'mouthOpen'];
+    say(!!exp && need.every((k) => typeof exp.params?.[k] === 'number') && skip.every((k) => !(k in (exp.params || {}))) && typeof exp.view?.zoom === 'number', '「今の調整値を書き出す」に、目・視線・眉・瞳・ほほの値と、映す範囲が入る（顔の向き・口の開きは 入らない）'); }
 
   // ================= OBS 用の URL =================
   await press(byText('#presets button', 'おちついた'));   // 値を変えてから作る（URL に入るか）

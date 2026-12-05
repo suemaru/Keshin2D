@@ -1,6 +1,8 @@
 {
   "models": [
     { "name": "kurage02", "label": "クラゲちゃん" },
-    { "name": "chiwa", "label": "チワちゃん" }
+    { "name": "chiwa", "label": "チワちゃん" },
+    { "name": "chibi", "label": "チワちゃん（チビ）" },
+    { "name": "chibi_kurage", "label": "クラゲちゃん（チビ）" }
   ]
 }

@@ -1,0 +1,116 @@
+{
+ "_comment": "partsgen/tools/handparts.py が作った物。手で書き換えない（置く所・大きさを変えるときは、place だけ）",
+ "from": {
+  "sleeve": "72_sleeve_b",
+  "hands": "74_hands_f",
+  "extra": [
+   "76_hands_g:_open,_fist,_point,thumb",
+   "78_hands_h:_open,_heart,fheart,paw",
+   "82_hands_face:_open,back,_spread,_shh",
+   "88_hands_mic2_m:_open,_heartb,_shhb,micb"
+  ],
+  "long": 1.45
+ },
+ "place": {
+  "scale": 0.8,
+  "L": {
+   "x": 950,
+   "y": 2400
+  },
+  "R": {
+   "x": 2120,
+   "y": 2400
+  },
+  "drop": 1500
+ },
+ "arms": {
+  "L": {
+   "size": [
+    1098,
+    1942
+   ],
+   "elbow": [
+    612.8,
+    1695.4
+   ],
+   "wrist": [
+    520.6,
+    598.2
+   ],
+   "img": {
+    "back": "L_back.png",
+    "front": "L_front.png",
+    "hand": "L_hand_open.png"
+   },
+   "hands": {
+    "open": "L_hand_open.png",
+    "relax": "L_hand_relax.png",
+    "peace": "L_hand_peace.png",
+    "thumb": "L_hand_thumb.png",
+    "fheart": "L_hand_fheart.png",
+    "paw": "L_hand_paw.png",
+    "back": "L_hand_back.png",
+    "micb": "L_hand_micb.png"
+   },
+   "long": {
+    "size": [
+     1098,
+     2399
+    ],
+    "ys": 927,
+    "elbow": [
+     612.8,
+     2041.2
+    ],
+    "img": {
+     "back": "L_back_long.png",
+     "front": "L_front_long.png"
+    }
+   }
+  },
+  "R": {
+   "size": [
+    1098,
+    1942
+   ],
+   "elbow": [
+    485.2,
+    1695.4
+   ],
+   "wrist": [
+    577.4,
+    598.2
+   ],
+   "img": {
+    "back": "R_back.png",
+    "front": "R_front.png",
+    "hand": "R_hand_open.png"
+   },
+   "hands": {
+    "open": "R_hand_open.png",
+    "relax": "R_hand_relax.png",
+    "peace": "R_hand_peace.png",
+    "thumb": "R_hand_thumb.png",
+    "fheart": "R_hand_fheart.png",
+    "paw": "R_hand_paw.png",
+    "back": "R_hand_back.png",
+    "micb": "R_hand_micb.png"
+   },
+   "long": {
+    "size": [
+     1098,
+     2399
+    ],
+    "ys": 927,
+    "elbow": [
+     485.2,
+     2041.2
+    ],
+    "img": {
+     "back": "R_back_long.png",
+     "front": "R_front_long.png"
+    }
+   }
+  }
+ }
+}

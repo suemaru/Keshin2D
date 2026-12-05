@@ -24,12 +24,16 @@ desktop.ini
 .idea/
 
 # 自分で作ったモデル・設定・起動用の bat（公開リポジトリへ、うっかり入れない。入れるときは git add -f）
-# 同梱のモデルは kurage02 と chiwa の 2 体
+# 同梱のモデルは kurage02 と chiwa と、その 2 体が変身する先のチビ（chibi_kurage・chibi）
 models/*/
 !models/kurage02/
 !models/chiwa/
+!models/chibi/
+!models/chibi_kurage/
 partsgen/chars/*/
 !partsgen/chars/_template/
 !partsgen/chars/kurage02/
 !partsgen/chars/chiwa/
+!partsgen/chars/chibi/
+!partsgen/chars/chibi_kurage/
 start_*.bat

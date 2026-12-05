@@ -3,6 +3,43 @@
 このプロジェクトの主な変更を記録します。
 All notable changes to this project are recorded here.
 
+## [0.2.0] - 2026-12-05
+
+最初の公開版のあとで、足した物と、直した所です。 / Additions and fixes since the first release.
+
+### 足した物 / Added
+
+- **ふだんの動き（体のひねり・見え方の口パク・細め目）・演技 6 つ・手の身ぶり 13 個とマイクで歌う動き・チビへの変身。** どれも、モデルの設定に書いたときだけ効く。クラゲちゃんとチワちゃんに入れた。自分のキャラに付ける手順は `partsgen/GIMMICKS.md`。 / Everyday motion, six acts, thirteen hand gestures, singing with a microphone, and a chibi transformation; all opt-in per model. See `partsgen/GIMMICKS.md`.
+- **新しい表情・手の身ぶり・演技を、言葉で頼むための指示文と進め方**（`partsgen/GIMMICK_PROMPT.md`）。 / A prompt and working guide for requesting new gimmicks in plain words.
+- **クラゲちゃんが変身するチビ（`chibi_kurage`）。** 作った記録は `partsgen/chars/chibi_kurage/NOTES.md`。耳を顔の内側へ寄せる項目 `ear_inset`（書かなければ前と同じ）を足した。 / A chibi that Kurage transforms into (`chibi_kurage`); new opt-in `ear_inset` setting. チビの姿でも、演技（仰天・激怒・大泣き）が出る。髪の部分ごとに色みをずらす項目 `hair.<部分>.tone_shift`（書かなければ前と同じ）。 / The chibi form also plays the gyoten / gekido / naki acts. New opt-in `hair.<part>.tone_shift`.
+- **表情が、22 個から 26 個に**（やったー・がーん・ぷんぷん など）。 / Expressions: 22 → 26.
+- **髪の色を変える**（「好みに合わせる」→「髪の色」。髪と眉の色だけが変わり、線の色は変わらない）。 / Hair color control under 好みに合わせる (hair and eyebrows only; line colors stay).
+- **マイクの感度**（「マイクで口パク」のすぐ下。喋っても口の開きが小さいときに上げる）。 / A mic sensitivity slider just below the mic lip sync switch.
+- **合図**: URL に `cue=1` を付けて開いた画面へ、操作用のページ（`remote.html`）や URL（`/cue?c=hand:wave`）から、手・演技・表情・変身を出す。`tools/serve.py`（`start.bat`・`start.sh`）で開いたときだけ使える。`--lan` を付けると、同じネットワークのスマートフォンからも操作できる（フォルダの中身が、そのネットワークの中から見えるようになるので、家の中だけで使う）。 / Cues: a screen opened with `cue=1` plays hands, acts, expressions and the transformation sent from the remote page (`remote.html`) or by URL (`/cue?c=hand:wave`). Local server only. `--lan` lets a phone on the same network send them (it also exposes this folder to that network, so use it at home only).
+- **読み込みの進み具合を出す。** 開いたときに「画像を読み込み中… 57 / 123」と枚数が出る。手の絵と、変身するチビのモデルは、キャラを出したあとで読み込む（最初の表示を、そのぶん遅らせない）。そろうまで、手のボタンは薄く、見出しに進み具合が出る。チビは、読み込みが進んでいる間は待ち、ボタンに「準備中… 40%」と出る。 / Loading now shows progress ("画像を読み込み中… 57 / 123"). The hand artwork and the chibi model load after the character is on screen, so they do not delay the first display; the hand buttons stay dimmed until their artwork is ready, and the chibi button shows a percentage while it loads.
+- **簡体字中国語の README**（`README.zh-CN.md`）。日本語の README の全部を訳し、パネルの日本語の表記を残して、意味を添えた（#3 の提案を受けて、今の内容で書いた）。 / A Simplified Chinese README (`README.zh-CN.md`), a full translation of the Japanese one that keeps the Japanese panel labels with their meanings (written against the current contents, following the proposal in #3).
+
+### 直した所 / Fixed
+
+- **操作パネルの行（スライダー・口の色）を、`model.json` の名前や値を HTML として埋め込んで作っていた。** 細工した `model.json` のモデルを置いて開くと、その中のスクリプトが、ビューアの画面で動いた。今は、名前は文字として、値は入力欄の値としてだけ入れる（見た目と動きは同じ）。 / The control panel rows (sliders, mouth colours) were built by putting names and values from `model.json` into HTML, so a crafted `model.json` could run a script in the viewer. Names are now set as text and values as input values only (the panel looks and works the same).
+- **`pipeline.py model` で、モデルの名前に `..` や空を渡すと、書き出しの差し替えで、リポジトリそのものや `models/` を消してしまうことがあった。** 今は、ビューアで開ける名前（英数字と `_`・`-`）だけを受け付ける（`shots`・`audit`・`fidelity` も同じ）。`tools/check_repo.py` で、これを確かめる。 / `pipeline.py model` could delete the repository or `models/` when given `..` or an empty model name; it now accepts only names the viewer can open (letters, digits, `_` and `-`), as do `shots`, `audit` and `fidelity`. `tools/check_repo.py` checks this.
+- **クラゲちゃんの演技の口（仰天・激怒）が、チワちゃんの口の色替え（片側の牙つき）だった。** 牙の無い、クラゲちゃんの形に替えた（`partsgen/chars/kurage02/actmouth_make.py`）。 / Kurage's act mouths (gyoten, gekido) were recolored copies of Chiwa's, fang included. Replaced with fangless shapes of her own.
+- **Web カメラ: 首をかしげると、アバターが逆へ傾いていた。** 鏡写し（初期値）なら、鏡と同じ側へ、鏡写しを外すと、映像と同じ側へ傾く。 / Webcam: head tilt (roll) was reversed.
+- **Web カメラ: まばたきのあとの、瞳の小さな弾みが、片目だけ出る・左右でずれて出る・ふだんから目の細い人では出ない、ことがあった。** カメラのときは、両目をまとめて見て、まばたきなら両目一緒に、ウインクなら、その目だけ弾く。 / Webcam: the small pupil bounce after a blink could fire on one eye only, out of sync, or never.
+- **「▶ ためしに動かす」を押しても、顔が動かないことがあった**（押した瞬間と、画面の 1 コマの区切りのずれ）。 / The "try it" preview button sometimes did nothing.
+- **同梱の 2 体: 目を半分ほど閉じると、目頭のまつげの先が、帯から離れて、上へ折れて見えた。** 目のキーに、まつげの帯の絵だけが使う上のふち（`Tb`）を足した。 / Bundled models: the inner tip of the upper lash folded upward on half-closed eyes.
+
+### キャラを作る道具（partsgen）
+
+- `keyshape.py eye` に `--inner-taper <割合>`（書かなければ、前と同じ）。上の、目頭のまつげの先の直し。`partsgen/WORKFLOW.md` の段階 5c。
+- **固い飾り（真珠の鎖・樹脂の花・ブローチ）を、顔や体の向きで伸び縮みさせない設定。** 帽子・傘から下がる鎖は `frame.surf: "hat"` と `hang`、髪に留めた固い花は `extras.pins` の `"stand": true`、胸に下がる真珠は `solid`。首の下の限界 `neck_ymax` も足した。どれも、書かなければ前と同じ。分け方と付け方は、`partsgen/WORKFLOW.md` の「硬い小物」の表と、`partsgen/KNOWHOW.md`。 / Opt-in settings that keep rigid accessories (pearl chains, resin flowers, brooches) from stretching as the head and body turn, plus `neck_ymax`. See the rigid accessories table in `partsgen/WORKFLOW.md`.
+- チビを作る手順と「必ず見る所」、揺れ物の多いキャラの作り方（固い物と柔らかい物の分け方・振り子の速さを長さで決める・細い物を途切れさせない）を、手順書に足した（`partsgen/GIMMICKS.md`・`WORKFLOW.md`・`KNOWHOW.md`）。 / The guides now cover building a chibi form and characters with many swinging accessories.
+
+### 確かめた範囲
+
+- Web カメラの 2 つは、顔の写真から作った動画と、決めたまばたきの値を、Chrome のテスト用の偽のカメラに流して確かめた。**本物のカメラ・人の顔の動きでは、まだ確かめていない。**
+- 合図は、手元の PC の中（`127.0.0.1`）で、送った合図が画面に届いて動くことを確かめた。`--lan` でのスマートフォンからの操作と、OBS のブラウザソースの中での動きは、この確かめに入っていない。
+
 ## [0.1.0] - 2026-11-25
 
 最初の公開版です。 / First public release.
@@ -45,4 +82,5 @@ All notable changes to this project are recorded here.
 - Japanese and English READMEs, a guide for coding agents (`AGENTS.md`), security, support and contributing guides, issue and pull request templates.
 - Repository checks (`tools/check_repo.py`) and CI on GitHub Actions.
 
+[0.2.0]: https://github.com/rotejin/Keshin2D/releases/tag/v0.2.0
 [0.1.0]: https://github.com/rotejin/Keshin2D/releases/tag/v0.1.0

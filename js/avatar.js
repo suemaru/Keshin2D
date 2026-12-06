@@ -1342,6 +1342,10 @@ const bangsGroup = (name) => (/前髪[67]|エアインテーク/.test(name) ? 's
 //               （ケモ耳: 困ると外へ寝かせ、驚くと立てる）。切り替わりは、ばねが運ぶので、ぴょこんと弾んで向きが変わる
 //   twitch      ときどき、ぴくっと動く {"every": [最短, 最長]（秒）, "kick": 速さ（ラジアン毎秒。＋で時計回り）, "n": 回数（省略 1）, "gap": 間（秒。省略 0.13）}
 //               （書かなければ前と同じ）。待機中（手で止めていないとき）だけ。速さを足すだけで、あとは、ばねが戻す
+// 揺れ物を、外から単独で動かす（id ごと）: deg = 止まる向きを、この角度だけずらす（度。＋で、画面で時計回り。ばねが運ぶので、弾んで向きが変わる）、
+// kick = 1 回だけ、速さを足す（ラジアン毎秒。ぴくっと弾いて、ばねが戻す）。動画の書き出し（tools/render_talk.mjs の台本の "phys"・"kick"）と、コンソールから使う
+const PHYS_DRIVE = {};
+window.__physDrive = (id, deg, kick) => { const d = PHYS_DRIVE[id] || (PHYS_DRIVE[id] = { deg: 0, kick: 0 }); if (deg !== null && deg !== undefined) d.deg = +deg; if (kick) d.kick += +kick; return PHYS.some((s) => s.id === id); };
 const PHYS_DEF = {
   jelly: { k: 120, c: 6, gain: 1, grav: 0, tip: 1.6, squash: 1, pulse: 0, max: 0.35 },
   cloth: { k: 110, c: 8, gain: 1, grav: 0.3, tip: 1.7, squash: 1, pulse: 0, max: 0.5 },
@@ -1490,7 +1494,9 @@ function stepPhys(dt, dv, dvy, roll, time) {
     // 振り子は、頭（体）の傾きと同じ向きに振ると真下へ垂れる（headPose・bodyT は、roll が正で時計回り）。
     // 前は、振り子も布と同じ −roll で、傾きの 2 倍、横へ倒れていた（鎖・ピアスなど）。布の向きは、目で合わせてあるので変えない
     // 上へ伸びる毛（sprout）も、振り子と同じ向き（傾けた側へ、先が少し倒れる）
-    const ex = s.expr ? (s.expr[exprName] || 0) * DEG : 0;   // 表情ごとの向き（spec.expr）
+    const dr = PHYS_DRIVE[s.id];   // 外から決めた向きと、はじき（window.__physDrive。呼ばれなければ、前と同じ）
+    const ex = (s.expr ? (s.expr[exprName] || 0) * DEG : 0) + (dr ? dr.deg * DEG : 0);   // 表情ごとの向き（spec.expr）
+    if (dr && dr.kick) { s.w += dr.kick; s.w2 += dr.kick * 1.3; dr.kick = 0; }
     const rest = -(onBody ? body.roll : roll) * s.grav * (s.type === 'pendulum' || s.type === 'sprout' ? -1 : 1) + 0.004 * Math.sin(time * 0.0013 + s.seed) * (idle ? 1 : 0) + ex;
     const sg = s.gain * USER.sway * s.ug;   // 大きさ = キャラの初期値 × 使う人の好み（全体 × 飾りごと）
     s.w -= (a * sg) / 550;
@@ -5351,7 +5357,7 @@ if (q.has('sim')) {
   // 動画の書き出し用（?offline=1。書かなければ、前と同じ）: 自分では進めない。外の道具（tools/render_talk.mjs）が、1 コマずつ進めて、絵を受け取る。
   //   frame(ミリ秒, 秒) その時刻へ 1 コマ進めて描き、絵（PNG の data URL。背景は ?bg=transparent で透過）を返す
   //   audio(URL) 音声を読み込む → at(秒) で、その音声の中の時刻を指定する（口が、その時刻の声で動く。負の数・終わりより先は、無音）
-  //   expr(名前) 表情、look(x, y) 見る先（−1〜1。マウスの位置と同じ）
+  //   expr(名前) 表情、look(x, y) 見る先（−1〜1。マウスの位置と同じ）、phys(id, 角度, はじき) 揺れ物を単独で動かす（__physDrive）
   window.__offline = {
     frame: (ms, dt) => { step(ms, dt); return view.toDataURL('image/png'); },
     audio: async (url) => {
@@ -5364,6 +5370,7 @@ if (q.has('sim')) {
     at: (sec) => { offLipT = sec; },
     expr: (name) => { setExpr(name); return exprName; },
     look: (x, y) => { mouse.x = x; mouse.y = y; },
+    phys: (id, deg, kick) => window.__physDrive(id, deg, kick),   // 揺れ物を単独で動かす（アホ毛など）
   };
 } else requestAnimationFrame(frame);
 // 確認の道具（撮影・検査）が見る合図は、手の絵までそろってから立てる（キャラの表示と操作は、それを待たずに始まっている）

@@ -12,7 +12,10 @@
 //                  "text": "字幕にする文",     そのまま timeline.json に写す（この道具は使わない）
 //                  "exp": "にこ",             その台詞の間の表情（モデルにある表情の名前。省略で 通常）。
 //                                             台詞の途中で替えるときは [[0, "通常"], [5.2, "笑顔"]]（台詞の頭からの秒, 表情）
-//                  "look": [0.1, -0.05] } ]   見る先（−1〜1。省略で、まん中） }
+//                  "look": [0.1, -0.05],      見る先（−1〜1。省略で、まん中）
+//                  "phys": { "ahoge": [[0, 0], [1.2, 18]] },   揺れ物（モデルの physics の id）を、単独で動かす: 台詞の頭からの秒, 止まる向き（度。＋で時計回り）。
+//                                             ばねが運ぶので、ぴょこんと弾んで向きが変わる。次の台詞で書かなければ、0 に戻る
+//                  "kick": { "ahoge": [[0.4, 3], [2.0, -3]] } } ]   その時刻に、1 回はじく（ラジアン毎秒。ぴくっと動いて、もとへ戻る） }
 //
 // 出力: <出力フォルダ>/f00000.png …（透過の絵）と timeline.json（fps・コマ数・台詞ごとの開始と終了の秒）。
 //       音声をつないだ 1 本（narration.wav）は、ffmpeg があれば作る（無ければ、作らずに知らせる）。
@@ -93,7 +96,7 @@ try {
   let t = lead;
   for (const [i, l] of script.lines.entries()) {
     const dur = await ev(`window.__offline.audio(${JSON.stringify('/__script/' + l.audio)})`);
-    lines.push({ i, audio: l.audio, text: l.text || '', exps: Array.isArray(l.exp) ? l.exp : [[0, l.exp || '通常']], look: l.look || [0, 0], start: +t.toFixed(4), end: +(t + dur).toFixed(4), dur: +dur.toFixed(4) });
+    lines.push({ i, audio: l.audio, text: l.text || '', exps: Array.isArray(l.exp) ? l.exp : [[0, l.exp || '通常']], look: l.look || [0, 0], phys: l.phys || {}, kick: l.kick || {}, start: +t.toFixed(4), end: +(t + dur).toFixed(4), dur: +dur.toFixed(4) });
     t += dur + gap;
   }
   const total = t - gap + tail, nFrames = Math.ceil(total * FPS);
@@ -105,6 +108,7 @@ try {
   for (let k = 0; k < Math.round(1.5 * FPS); k++) { ms += 1000 * dt; await ev(`(window.__offline.frame(${ms}, ${dt}), 0)`); }
   const ms0 = ms;
   let cur = -1, loaded = -1, curExp = '';
+  const physIds = [...new Set(script.lines.flatMap((l) => [...Object.keys(l.phys || {}), ...Object.keys(l.kick || {})]))], physCur = {}, kicked = new Set();
   const t0 = Date.now();
   for (let f = 0; f < nFrames; f++) {
     const tt = f / FPS;
@@ -121,6 +125,19 @@ try {
         curExp = want;
         const got = await ev(`window.__offline.expr(${JSON.stringify(want)})`);
         if (got !== want) console.log(`注意: ${li + 1} 行目の表情「${want}」が、モデルにありません（「${got}」のまま）`);
+      }
+    }
+    // 揺れ物を単独で動かす（"phys"・"kick"）
+    for (const id of physIds) {
+      let want = 0;
+      if (li >= 0) for (const [at, deg] of lines[li].phys[id] || []) if (tt - lines[li].start >= at) want = deg;
+      if (want !== (physCur[id] || 0)) {
+        physCur[id] = want;
+        if (!(await ev(`window.__offline.phys(${JSON.stringify(id)}, ${+want}, 0)`))) console.log(`注意: 揺れ物「${id}」が、モデルにありません`);
+      }
+      if (li >= 0) for (const [k, [at, v]] of (lines[li].kick[id] || []).entries()) {
+        const key = li + ':' + id + ':' + k;
+        if (tt - lines[li].start >= at && !kicked.has(key)) { kicked.add(key); await ev(`window.__offline.phys(${JSON.stringify(id)}, null, ${+v})`); }
       }
     }
     const l = li >= 0 ? lines[li] : null;

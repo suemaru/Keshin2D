@@ -3,6 +3,10 @@
 このプロジェクトの主な変更を記録します。
 All notable changes to this project are recorded here.
 
+## 未リリース / Unreleased
+
+- 揺れ物（アホ毛など）を、外から単独で動かせる: `window.__physDrive(id, 角度, はじき)`。動画の書き出し（`tools/render_talk.mjs`）の台本に `"phys"`（止まる向き）・`"kick"`（1 回はじく）。呼ばなければ、前と同じ動き。 / Physics parts (e.g. an ahoge) can be driven from outside: `window.__physDrive(id, deg, kick)`, and `"phys"` / `"kick"` in the `render_talk.mjs` script. Nothing changes unless it is called.
+
 ## [0.2.0] - 2026-12-05
 
 最初の公開版のあとで、足した物と、直した所です。 / Additions and fixes since the first release.
